@@ -12,3 +12,4 @@ CT.require("zero.core.Appliance.WaterHeater");
 CT.require("zero.core.Appliance.Washer");
 CT.require("zero.core.Appliance.Dryer");
 CT.require("zero.core.Appliance.Fan");
+CT.require("zero.core.Appliance.Fridge");
