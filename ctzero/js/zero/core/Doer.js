@@ -2,8 +2,15 @@ zero.core.Doer = CT.Class({
 	CLASSNAME: "zero.core.Doer",
 	recliners: {
 		lie: function(target) {
-			var bod = this.person.body, tp = target.position();
+			var bod = this.person.body, tp = target.position(),
+				os = bod.springs.orientation, yaw = target.placer.rotation.y, TAU = 2 * Math.PI;
 			bod.lying = true;
+			this.recliners.from(target);
+			// lie tips us back around our own x axis (Body's YXZ rotation order), so our head
+			// ends up opposite our facing - turn to the bed's yaw, putting our head toward its
+			// local -z (its headboard end, by convention - and where heads went back when lie
+			// always tipped around the room's x axis). nearest equivalent angle, so no big spin
+			os.target = yaw + TAU * Math.round((os.target - yaw) / TAU);
 			bod.adjust("position", "x", tp.x);
 			bod.adjust("position", "z", tp.z);
 		},
@@ -11,9 +18,18 @@ zero.core.Doer = CT.Class({
 			var bod = this.person.body, tp = target.position(),
 				vec = zero.core.util.vector(bod.position(), tp, true);
 			bod.sitting = true;
+			this.recliners.from(target);
 			bod.springs.orientation.target += Math.PI;
 			bod.adjust("position", "x", vec.x * 2 / 3, true);
 			bod.adjust("position", "z", vec.z * 2 / 3, true);
+		},
+		// remember where we were standing (outside target - we approached it) so stand() can
+		// put us back there, and what we're reclining on - Body treats it as what we're upon
+		// (so we end up at its real top) and ignores its bounds (we're overlapping it now)
+		from: function(target) {
+			var bod = this.person.body, sz = bod.springs;
+			bod.reclining = target;
+			bod.reclinedFrom = { weave: sz.weave.value, slide: sz.slide.value };
 		},
 		rest: function(target, variety, cb) {
 			var per = this.person;
@@ -21,8 +37,6 @@ zero.core.Doer = CT.Class({
 			per.gesture(variety);
 			this.recliners[variety](target);
 			per.body.radSwap(variety);
-			if (per.body.upon == target)
-				per.body.group.position.y -= target.radii.y * 2;
 			cb && this.timeout(cb);
 		},
 		recline: function(target, variety, cb, instant) {
@@ -30,6 +44,8 @@ zero.core.Doer = CT.Class({
 				target = zero.core.current.room[target];
 			var per = this.person,
 				recliner = () => this.recliners.rest(target, variety, cb);
+			if (variety == "sit" && target.opts.sittable === false)
+				return per.say("i can't sit there");
 			per.body.onReady(() => instant ? recliner() : per.approach(target, recliner));
 		}
 	},

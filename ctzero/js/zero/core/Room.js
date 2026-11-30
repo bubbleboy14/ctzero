@@ -314,6 +314,8 @@ zero.core.Room = CT.Class({
 			sprax = bod.positioner2axis(spr.name);
 		p[sprax] = spr.target;
 		var solid = this.getSolid(p, bod.radii, true);
+		if (solid && solid == bod.reclining) // sitting/lying on it - we overlap it on purpose
+			solid = null;
 		bod.obstructed[spr.name] = solid;
 		if (solid) {
 			if (!p.x && !p.z) // spawning (meh?)

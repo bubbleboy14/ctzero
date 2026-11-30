@@ -434,8 +434,13 @@ zero.core.Person = CT.Class({
 		var bod = this.body;
 		if (!(bod.lying || bod.sitting)) return;
 		this.gesture("upright");
-		bod.radSwap("stand");
-		bod.lying && bod.adjust("position", "y", bod.radii.z, true);
+		if (bod.reclinedFrom) { // step back out to where we stood before sitting/lying
+			bod.adjust("position", "x", bod.reclinedFrom.weave);
+			bod.adjust("position", "z", bod.reclinedFrom.slide);
+			delete bod.reclinedFrom;
+		}
+		bod.radSwap("stand"); // (clears bod.reclining) - and we're back where we stood, on the floor
+		// (no more lifting by radii.z after lying - that was to pop us out of the bed)
 		bod.lying = bod.sitting = false;
 	},
 	lie: function(bed, cb, instant) {

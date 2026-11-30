@@ -136,6 +136,16 @@ zero.core.Shelf = CT.Class({
 	postassemble: function() {
 		this.opts.items.forEach(this.placeItem);
 	},
+	// top of the highest horizontal surface - the top slab, else the highest level (board) -
+	// rather than bounds.max.y, which for eg a chair is the top of its back. so standing on,
+	// sitting on, or lying on a Shelf all land on the actual surface. (lidded: just bounds)
+	getTop: function() {
+		const oz = this.opts, slab = this.top || this["level" + oz.levels],
+			t = this.top ? (oz.top.thickness || 4) : oz.thickness;
+		if (this.lid || !slab || !slab.isReady())
+			return this.getBounds().max.y;
+		return slab.position(null, true).y + t / 2;
+	},
 	openable: function() {
 		return !!(this.drawers.length || this.doors.length || this.lid);
 	},

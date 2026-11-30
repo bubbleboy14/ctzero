@@ -298,7 +298,7 @@ zero.core.Thing = CT.Class({
 	},
 	setHomeY: function(notwithin) {
 		var r = zero.core.current.room, pos = this.placer.position, oz = this.opts,
-			atop = (!notwithin && this.within) || (r && r.getSurface(pos, this.radii));
+			atop = (!notwithin && this.within) || this.reclining || (r && r.getSurface(pos, this.radii));
 		if (this.homeY && (atop == this.upon) && !(atop && atop.unevenTop()))
 			return;// this.log("setHomeY() - already set");
 		this.upon = atop;

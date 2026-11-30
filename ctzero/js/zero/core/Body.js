@@ -186,6 +186,20 @@ zero.core.Body = CT.Class({
 	},
 	_rads: {},
 	_bounds: {},
+	// half-extents of the body mesh itself - its rest-pose geometry bounds at world scale -
+	// unlike this.radii (from the whole group's bounds), which include gear, held items (a
+	// sword held out front adds a lot of depth), and whatever pose we're in
+	coreRadii: function() {
+		const m = this.thring, g = m && m.geometry;
+		if (!g) return this.radii;
+		g.boundingBox || g.computeBoundingBox();
+		const b = g.boundingBox, s = m.getWorldScale(new THREE.Vector3());
+		return {
+			x: (b.max.x - b.min.x) * s.x / 2,
+			y: (b.max.y - b.min.y) * s.y / 2,
+			z: (b.max.z - b.min.z) * s.z / 2
+		};
+	},
 	radSwap: function(posture) {
 		var rz = this._rads, bz = this._bounds, ob, w, w2, h,
 			pz = this.group.position, vec = zero.core.util.vec;
@@ -194,7 +208,7 @@ zero.core.Body = CT.Class({
 			ob = bz.stand = bz.sit = this.bounds;
 			rz.lie = {
 				x: rz.stand.x,
-				y: rz.stand.z,
+				y: this.coreRadii().z, // lying on our back: our own depth is our height off the bed
 				z: rz.stand.y
 			}
 			bz.lie = new THREE.Box3(vec([ob.min.x, ob.min.z, ob.min.y]),
@@ -212,6 +226,8 @@ zero.core.Body = CT.Class({
 		}
 		var isStand = posture == "stand",
 			isCrouch = posture == "crouch";
+		if (isStand || isCrouch)
+			delete this.reclining;
 		this._yoff = isStand || isCrouch;
 		if (isStand)
 			pz.y = pz.z = 0;
@@ -219,7 +235,8 @@ zero.core.Body = CT.Class({
 			pz.y = -2 * this._yoffset;
 		else if (posture == "lie") {
 			pz.z = -this._yoffset;
-			pz.y = 20; // lol find a real fix
+			pz.y = 0; // no lift - we're upon the bed (Body.reclining), so homeY already puts
+			// us at its top + radii.y (lying radii.y is our standing depth, ie half our thickness)
 		}
 		this.bounds = bz[posture];
 		this.radii = rz[posture];
@@ -331,7 +348,7 @@ zero.core.Body = CT.Class({
 		if (!(r && r.isReady())) return;
 		var pos = this.placer.position,
 			otop, bobber = this.springs.bob,
-			obj = r.getSurface(pos, this.radii),
+			obj = this.reclining || r.getSurface(pos, this.radii), // sitting/lying: on the seat
 			within = r.within(pos, this.radii, true),
 			changed, wet = within && within.opts.state == "liquid";
 		if (within != this.within) {
@@ -445,6 +462,10 @@ zero.core.Body = CT.Class({
 	_tickGroup: function() {
 		var pp = this.placer.position, pz = this.positioners, mount = this.riding,
 			f, zc = zero.core, zcc = zc.current, zcu = zero.core.util;
+		// facing (y) first, then tilts (x/z) around our OWN axes - with three's default XYZ,
+		// eg lie's rotation.x tips us around the room's x axis, which rolls us onto our side
+		// unless we happen to be facing along z
+		this.group.rotation.order = "YXZ";
 		for (f in this.flippers)
 			this.group.rotation[f] = this.flippers[f].value;
 		this.group.rotation.y += this.springs.orientation.value;

@@ -44,6 +44,7 @@ zero.base.carpentry = {
 		}
 	},
 	cabinet: {
+		sittable: false,
 		back: true,
 		sides: true,
 		levels: 5,
@@ -74,6 +75,7 @@ zero.base.carpentry = {
 		}
 	},
 	cupboard: { // wall-hung upper cabinet - body 70 tall, closed top
+		sittable: false,
 		width: 60,
 		depth: 35,
 		levels: 2,
@@ -92,6 +94,7 @@ zero.base.carpentry = {
 		}
 	},
 	bookshelf: {
+		sittable: false,
 		width: 120,
 		depth: 20,
 		levels: 4,
