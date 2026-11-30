@@ -16,3 +16,4 @@ CT.require("zero.core.Appliance.Fridge");
 CT.require("zero.core.Appliance.Microwave");
 CT.require("zero.core.Appliance.Toilet");
 CT.require("zero.core.Appliance.Sink");
+CT.require("zero.core.Appliance.Bathtub");

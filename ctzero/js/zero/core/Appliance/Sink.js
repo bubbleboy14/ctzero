@@ -196,13 +196,18 @@ zero.core.Appliance.Sink = CT.Class({
 		clearTimeout(this.dripper);
 		this.unplug();
 	},
+	defaultStyle: "pedestal",
+	// the shared bits, placed per the style's layout: bot (basin floor y), bx/bz (basin
+	// center), deckTop/deckX/deckZ (where the faucet stands), faucetYaw (which way the spout
+	// points - 0 is +z, toward the front; eg a bathtub's points along its length), pool{}
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts,
 			shad = { castShadow: roz.shadows, receiveShadow: roz.shadows },
-			P2 = Math.PI / 2, style = this.styles[oz.style || "pedestal"],
+			P2 = Math.PI / 2, style = this.styles[oz.style || this.defaultStyle],
 			d = CT.merge(oz, style.defaults), // style defaults only fill in what's unset
-			lay = style.build(d, pz, shad, P2),
-			fy = lay.deckTop + d.faucetHeight, tip = lay.deckZ + d.spoutLength,
+			lay = style.build(d, pz, shad, P2), bx = lay.bx || 0,
+			fx = lay.deckX || 0, fz = lay.deckZ, yaw = lay.faucetYaw || 0,
+			fy = lay.deckTop + d.faucetHeight, tip = d.spoutLength - 0.5,
 			chrome = { color: 0xcccccc, shininess: 120 };
 		this._poolY = lay.bot + 0.3;
 		this._poolRise = d.poolRise;
@@ -212,40 +217,46 @@ zero.core.Appliance.Sink = CT.Class({
 		pz.push({
 			name: "drain",
 			circleGeometry: 2,
-			position: [0, lay.bot + 0.2, lay.bz],
+			position: [bx, lay.bot + 0.2, lay.bz],
 			rotation: [-P2, 0, 0],
 			material: { color: 0x333333, shininess: 100 }
 		});
 		pz.push(CT.merge(lay.pool, { // water pooling in the basin while running (rises, then drains)
 			name: "pool",
-			position: [0, this._poolY, lay.bz],
+			position: [bx, this._poolY, lay.bz],
 			rotation: [-P2, 0, 0],
 			material: { color: d.poolColor || 0x7fb6d6, transparent: true, opacity: 0, shininess: 100 }
 		}));
 		pz.push({
 			name: "faucet",
 			cylinderGeometry: [1.8, 2.4, d.faucetHeight, 16],
-			position: [0, lay.deckTop + d.faucetHeight / 2, lay.deckZ],
+			position: [fx, lay.deckTop + d.faucetHeight / 2, fz],
 			material: chrome
 		});
-		pz.push({
-			name: "spout",
-			cylinderGeometry: [1.1, 1.1, d.spoutLength, 12],
-			position: [0, fy - 1.5, lay.deckZ + d.spoutLength / 2],
-			rotation: [P2, 0, 0],
-			material: chrome
+		pz.push({ // yawed arm, so the spout's own tilt (x) stays around its own axis
+			name: "spoutarm",
+			position: [fx, fy - 1.5, fz],
+			rotation: [0, yaw, 0],
+			parts: [{
+				name: "spout",
+				cylinderGeometry: [1.1, 1.1, d.spoutLength, 12],
+				position: [0, 0, d.spoutLength / 2],
+				rotation: [P2, 0, 0],
+				material: chrome
+			}]
 		});
 		pz.push({ // falls from the spout tip to the basin bottom
 			name: "stream",
 			cylinderGeometry: [0.6, 0.8, fy - 2.5 - lay.bot, 8],
-			position: [0, (fy - 2.5 + lay.bot) / 2, tip - 0.5],
+			position: [fx + Math.sin(yaw) * tip, (fy - 2.5 + lay.bot) / 2, fz + Math.cos(yaw) * tip],
 			material: { color: 0xbfe0f2, transparent: true, opacity: 0, shininess: 100 }
 		});
 		pz.push(CT.merge(oz.lever, {
 			name: "controls",
 			subclass: zero.core.Appliance.Sink.Lever,
 			sink: this,
-			position: [0, fy, lay.deckZ]
+			position: [fx, fy, fz],
+			rotation: [0, yaw, 0]
 		}));
 	},
 	init: function(opts) {
@@ -262,9 +273,9 @@ zero.core.Appliance.Sink = CT.Class({
 // or drops it (water off)
 zero.core.Appliance.Sink.Lever = CT.Class({
 	CLASSNAME: "zero.core.Appliance.Sink.Lever",
-	toggle: function() {
+	toggle: function() { // tilts the pivot, not the lever itself - which may be yawed (see Sink)
 		const on = this.opts.sink.toggle();
-		this.adjust("rotation", "x", on ? 0.5 : 0); // arm points back (-z), so +x lifts it
+		this.pivot.adjust("rotation", "x", on ? 0.5 : 0); // arm points back (-z), so +x lifts it
 	},
 	preassemble: function() {
 		this.opts.parts.push({
@@ -273,10 +284,14 @@ zero.core.Appliance.Sink.Lever = CT.Class({
 			position: [0, 0.75, 0],
 			material: { color: 0xcccccc, shininess: 120 }
 		}, {
-			name: "arm",
-			boxGeometry: [1.5, 1.2, 7],
-			position: [0, 1.5, -3.5],
-			material: { color: 0xcccccc, shininess: 120 }
+			name: "pivot",
+			position: [0, 1.5, 0],
+			parts: [{
+				name: "arm",
+				boxGeometry: [1.5, 1.2, 7],
+				position: [0, 0, -3.5],
+				material: { color: 0xcccccc, shininess: 120 }
+			}]
 		});
 	}
 }, zero.core.Thing);
