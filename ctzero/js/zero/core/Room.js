@@ -5,14 +5,14 @@ zero.core.Room = CT.Class({
 		objects: 0
 	},
 	_tickers: [],
-	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer"],
+	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan"],
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator"],
-	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "washer", "dryer"],
+	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "washer", "dryer", "fan"],
 	_wallers: ["ramp", "elevator"],
 	_wallerers: ["wall", "gate"],
-	_controllable: ["elevator", "waterheater", "washer", "dryer"],
-	_togglable: ["waterheater", "washer", "dryer"],
+	_controllable: ["elevator", "waterheater", "washer", "dryer", "fan"],
+	_togglable: ["waterheater", "washer", "dryer", "fan"],
 	_usable: ["computer"],
 	_openable: ["gate", "washer", "dryer"],
 	_interactives: {
