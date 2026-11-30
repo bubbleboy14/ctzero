@@ -40,6 +40,55 @@ zero.core.Shelf = CT.Class({
 				[0, ll + s * lz - voff, 0], null, "halfCylinder");
 		popts.rotation = [0, 0, Math.PI / 2];
 	},
+	// top{} - slab over the whole unit (eg a countertop): thickness, overhang (front),
+	// backOverhang, sideOverhang, and an optional texture of its own (else the shared material)
+	initTop: function(top) {
+		const oz = this.opts, w = oz.width, d = oz.depth, ov = top.overhang || 0,
+			bov = top.backOverhang || 0, sov = top.sideOverhang || 0, t = top.thickness || 4,
+			popts = {
+				name: "top",
+				kind: "cover",
+				boxGeometry: [w + sov * 2, t, d + ov + bov],
+				position: [0, this._bodyTop + t / 2, (ov - bov) / 2]
+			};
+		if (top.texture)
+			popts.texture = top.texture;
+		else
+			popts.matinstance = this.material;
+		oz.parts.push(popts);
+	},
+	// doors (count) - hinged panels across the front, each hanging off a pivot part on its
+	// hinge line (like Toilet's lid), so opening is a true rotation around y. doors in the
+	// left half hinge on their left edge, right half on their right (so a pair opens out
+	// from the middle). handles: "top" (base cabinets) or "bottom" (wall cupboards)
+	initDoors: function(height, y) {
+		const oz = this.opts, n = oz.doors, w = oz.width, wh = w / 2, dw = w / n,
+			dt = Math.max(2, oz.thickness), z = oz.depth / 2 + dt / 2,
+			hy = (oz.handles == "bottom" ? -1 : 1) * (height / 2 - 8);
+		for (let i = 0; i < n; i++) {
+			const left = i < n / 2, swing = left ? 1 : -1, // +1: hinge left, door extends +x
+				hx = -wh + i * dw + (left ? 0 : dw), name = "door" + i,
+				pivot = {
+					name: name,
+					kind: "hinged",
+					isDoor: true,
+					swing: swing,
+					position: [hx, y, z],
+					parts: []
+				};
+			this.initPart("panel" + i, "side", [dw - 1, height - 1, dt],
+				[swing * dw / 2, 0, 0], pivot.parts);
+			pivot.parts.push({
+				name: "handle" + i,
+				kind: "attachment",
+				boxGeometry: [1.5, Math.min(12, height / 4), 1.5],
+				position: [swing * (dw - 4), hy, dt / 2 + 1],
+				material: { color: 0xaaaaaa, shininess: 100 }
+			});
+			oz.parts.push(pivot);
+			this.doors.push(name);
+		}
+	},
 	setDrawer: function(popts) {
 		var oz = this.opts, t = oz.thickness, outer;
 		popts.parts = [];
@@ -66,6 +115,8 @@ zero.core.Shelf = CT.Class({
 			sidey = ll + sheight / 2 - voff;
 		this.material = this.getMaterial();
 		this.drawers = [];
+		this.doors = [];
+		this._bodyTop = ll + bheight - voff;
 		this.initLegs(lw, lfl, wh, legy, dh);
 		oz.back && this.initSide("back", [w, bheight, 2], [0, backy, -dh]);
 		oz.front && this.initSide("front", [w, fheight, 2], [0, fronty, dh]);
@@ -75,6 +126,8 @@ zero.core.Shelf = CT.Class({
 		}
 		this.initLevels(voff);
 		oz.lid && this.initLid(voff);
+		oz.top && this.initTop(oz.top);
+		oz.doors && this.initDoors(bheight, backy);
 		pz.push({
 			name: "looker",
 			position: [0, 50, 100]
@@ -84,7 +137,7 @@ zero.core.Shelf = CT.Class({
 		this.opts.items.forEach(this.placeItem);
 	},
 	openable: function() {
-		return !!(this.drawers.length || this.lid);
+		return !!(this.drawers.length || this.doors.length || this.lid);
 	},
 	openbutt: function(onopen, approach, lopts) {
 		var open = this.open, close = this.close, toggle = function() {
@@ -102,7 +155,7 @@ zero.core.Shelf = CT.Class({
 		return b;
 	},
 	opener: function() {
-		const options = this.drawers.slice();
+		const options = this.drawers.concat(this.doors);
 		this.lid && options.unshift("lid");
 		if (!options.length)
 			return this.log("nothing to open!");
@@ -115,19 +168,27 @@ zero.core.Shelf = CT.Class({
 		});
 	},
 	open: function(compartment) {
+		if (!compartment && this.doors.length) // eg openbutt() - open all the doors
+			return this.doors.forEach(d => this.open(d));
 		compartment = this.getCompartment(compartment);
 		if (!compartment || compartment._opened) return this.log("nothing to open!");
 		compartment._opened = true;
-		if (compartment.opts.isDrawer)
+		if (compartment.opts.isDoor)
+			compartment.slide("rotation", "y", -compartment.opts.swing * Math.PI / 2);
+		else if (compartment.opts.isDrawer)
 			compartment.slide("position", "z", this.opts.depth);
 		else // lid
 			compartment.slide("rotation", "x", -Math.PI / 2);
 	},
 	close: function(compartment) {
+		if (!compartment && this.doors.length)
+			return this.doors.forEach(d => this.close(d));
 		compartment = this.getCompartment(compartment);
 		if (!compartment || !compartment._opened) return this.log("nothing to close!");
 		compartment._opened = false;
-		if (compartment.opts.isDrawer)
+		if (compartment.opts.isDoor)
+			compartment.slide("rotation", "y", 0);
+		else if (compartment.opts.isDrawer)
 			compartment.slide("position", "z", 0);
 		else // lid
 			compartment.slide("rotation", "x", 0);

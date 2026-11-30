@@ -6,11 +6,11 @@ zero.core.Room = CT.Class({
 	},
 	_tickers: [],
 	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave"],
-	_fixtures: ["gate", "sink", "toilet"], // unpowered built-ins - environment.fixtures{}
+	_fixtures: ["gate", "sink", "toilet", "carpentry"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
-	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator"],
-	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "washer", "dryer", "fridge", "microwave", "toilet", "sink"],
+	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
+	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "washer", "dryer", "fridge", "microwave", "toilet", "sink", "carpentry"],
 	_wallers: ["ramp", "elevator"],
 	_wallerers: ["wall", "gate"],
 	_controllable: ["elevator", "waterheater", "washer", "dryer", "microwave", "toilet", "sink"],
@@ -586,6 +586,8 @@ zero.core.Room = CT.Class({
 			pbase.circuit = base.circuit || "default";
 		if (cat == "panel")
 			pbase.thing = "Panel";
+		else if (cat == "carpentry") // fixture carpentry - same Shelf the furn builder makes
+			pbase.thing = "Shelf";
 		else if (cat == "waterheater")
 			pbase.subclass = zca.WaterHeater;
 		else
@@ -594,7 +596,7 @@ zero.core.Room = CT.Class({
 			i = base.parts.length;
 		return CT.merge(app, {
 			index: i,
-			name: (fixture && this._fixnames[cat] || cat) + i
+			name: (cat == "carpentry" ? app.variety : (fixture && this._fixnames[cat] || cat)) + i
 		}, pbase);
 	},
 	addElec: function(cat, part, index) {

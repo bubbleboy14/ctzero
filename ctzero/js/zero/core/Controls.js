@@ -301,7 +301,7 @@ zero.core.Controls = CT.Class({
 				}
 			}
 			shamount = shifted() ? amount * 2 : amount;
-			if (_.structs.includes(k) || zero.core.Appliance.kinds().includes(k)) // appliances + fixtures
+			if (_.structs.includes(k) || topts.fixture || zero.core.Appliance.kinds().includes(k)) // appliances + fixtures
 				target.adjust("position", dir, shamount / 4, true); // but fix..
 			else
 				s.boost = shamount;

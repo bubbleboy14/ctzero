@@ -54,6 +54,43 @@ zero.base.carpentry = {
 			full: false
 		}
 	},
+	counter: { // kitchen base cabinet + countertop - body 80 tall, top 5 (85 total, ~98cm)
+		width: 60,
+		depth: 55,
+		levels: 2,
+		spacing: 40,
+		thickness: 2,
+		sides: "tall",
+		back: true, // NOT "tall" - for Shelf that's sides + one more spacing (bookshelf-style)
+		doors: 1,
+		handles: "top",
+		top: {
+			thickness: 5,
+			overhang: 5
+		},
+		legs: {
+			length: 0,
+			full: false
+		}
+	},
+	cupboard: { // wall-hung upper cabinet - body 70 tall, closed top
+		width: 60,
+		depth: 35,
+		levels: 2,
+		spacing: 35,
+		thickness: 2,
+		sides: "tall",
+		back: true, // NOT "tall" - for Shelf that's sides + one more spacing (bookshelf-style)
+		doors: 1,
+		handles: "bottom",
+		top: {
+			thickness: 2
+		},
+		legs: {
+			length: 0,
+			full: false
+		}
+	},
 	bookshelf: {
 		width: 120,
 		depth: 20,
