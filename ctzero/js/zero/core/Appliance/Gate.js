@@ -24,10 +24,53 @@ zero.core.Appliance.Gate = CT.Class({
 			}
 		}
 	},
+	// a cycle is: open, hold (opts.wait), close - but hold open while anyone's in the
+	// doorway, rechecking every opts.recheck ms. for the whole cycle the gate is
+	// passable (see overlaps()), so nobody gets trapped by bounds landing on them - the
+	// open door's when it finishes swinging, or the closed door's if it closes on you.
+	// bounds are refreshed (door closed) at the start of each cycle and once it's closed
+	// again, so this.bounds is the closed-door box throughout - which is exactly what the
+	// doorway check wants. (elevator gates ride along with their elevator, hence the
+	// refresh at cycle start rather than trusting bounds from the last floor)
 	do: function(order, cb) {
-		if (!this.power) return this.log("do(", order, ") aborted - no power!")
+		if (!this.power) return this.log("do(", order, ") aborted - no power!");
+		if (this._inUse) return this.log("do(", order, ") aborted - already in use");
+		const oz = this.opts, door = this.door, tars = this.sliders[order], back = {};
+		for (let kind in tars) {
+			back[kind] = {};
+			for (let dim in tars[kind])
+				back[kind][dim] = door.placer[kind][dim];
+		}
+		this._.setBounds();
+		this._inUse = true;
 		this.sound(order);
-		this.door.backslide(this.sliders[order], this.simpleBound, cb);
+		door.slides(tars, () => {
+			cb && cb();
+			setTimeout(() => this.close(back), oz.wait);
+		}, oz.duration);
+	},
+	close: function(back) {
+		const oz = this.opts;
+		if (this.occupied())
+			return setTimeout(() => this.close(back), oz.recheck);
+		this.door.slides(back, () => setTimeout(() => {
+			this._.setBounds();
+			this._inUse = false;
+		}, 200), oz.duration); // 200ms like simpleBound(), so the closed door's matrices are current
+	},
+	occupied: function() { // anyone in the (closed) doorway?
+		const pz = zero.core.current.people, solid = zero.core.Appliance.prototype.overlaps;
+		let p, bod;
+		for (p in pz) {
+			bod = pz[p].body;
+			if (bod && bod.radii && solid.call(this,
+				zero.core.util.posser(bod.placer.position), bod.radii, true))
+				return true;
+		}
+		return false;
+	},
+	overlaps: function(pos, radii, checkY) { // passable while opening/open/closing
+		return !this._inUse && zero.core.Appliance.prototype.overlaps.call(this, pos, radii, checkY);
 	},
 	open: function(cb) {
 		this.do(this.opts.opener, cb);
@@ -54,7 +97,10 @@ zero.core.Appliance.Gate = CT.Class({
 			width: 100,
 			height: 100,
 			thickness: 10,
-			opener: "swing"
+			opener: "swing",
+			duration: 1000, // ms per swing/slide
+			wait: 5000, // ms held open before trying to close
+			recheck: 500 // ms between doorway checks while someone's in the way
 		});
 		this.setSliders();
 	}
