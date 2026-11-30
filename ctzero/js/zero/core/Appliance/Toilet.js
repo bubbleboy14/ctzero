@@ -1,0 +1,165 @@
+zero.core.Appliance.Toilet = CT.Class({
+	CLASSNAME: "zero.core.Appliance.Toilet",
+	// front faces local +z, tank at the back (-z). NOTE: position is the BASE (floor
+	// level), not the center - so set y to the floor's y.
+	// - open() flips the lid up/down. the lid hangs off a "lidhinge" pivot part sitting
+	//   right on the hinge line, so it's a true rotation (just rotation.x on the pivot)
+	//   rather than the translate+rotate trick, which wanders mid-swing (see Washer.js)
+	//   and would clip the tank this close to it
+	// - the flush handle is this.controls (a Toilet.Handle), so vu.clix's togglable flow
+	//   (touch controls -> controls.toggle()) works like the washer/dryer panel buttons
+	// - flush(): water level dips and refills while a swirl spins
+	sound: function(name) { // optional sounds (flush, lid) may not be mapped
+		zero.core.Appliance.audio[name] && this.sfx(zero.core.Appliance.audio[name]);
+	},
+	open: function(cb) {
+		this._lidUp = !this._lidUp;
+		this.sound("lid");
+		this.lidhinge.slides({
+			rotation: { x: this._lidUp ? -Math.PI / 2 : 0 }
+		}, cb, 800);
+	},
+	flush: function() {
+		if (this._flushing) return;
+		const oz = this.opts, water = this.water, dip = 1500, hold = 1500;
+		this._flushing = true;
+		this.sound("flush");
+		this.setSwirl(0.6);
+		water.backslide({
+			position: { y: oz.waterLevel - 4 }
+		}, null, null, dip, hold);
+		setTimeout(() => {
+			this._flushing = false;
+			this.setSwirl(0);
+		}, dip * 2 + hold);
+	},
+	setSwirl: function(opacity) {
+		const w = this.water;
+		w.swirl0.material.opacity = w.swirl1.material.opacity = opacity;
+	},
+	tick: function(dts) {
+		this._flushing && this.water && this.water.adjust("rotation", "z", this.opts.swirlSpeed * dts, true);
+	},
+	onremove: function() { // overrides Leaker's - so also do its cleanup (drip timer, ambience)
+		this.unregTicker();
+		this.unambient();
+		clearTimeout(this.dripper);
+		this.unplug();
+	},
+	preassemble: function() {
+		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts,
+			shad = { castShadow: roz.shadows, receiveShadow: roz.shadows },
+			P2 = Math.PI / 2, ez = oz.elongation, bz = oz.bowlZ,
+			br = oz.bowlRadius, bh = oz.bowlHeight, bbot = oz.seatHeight - bh,
+			back = bz - br * ez; // back edge of the bowl/seat/lid
+		pz.push(CT.merge(oz.pedestal, {
+			name: "pedestal",
+			cylinderGeometry: [br * 0.55, br * 0.7, bbot, 24],
+			position: [0, bbot / 2, bz],
+			scale: [1, 1, ez]
+		}, shad));
+		pz.push(CT.merge(oz.bowl, {
+			name: "bowl",
+			cylinderGeometry: [br, br * 0.62, bh, 24, 1, true],
+			position: [0, bbot + bh / 2, bz],
+			scale: [1, 1, ez],
+			material: { side: THREE.DoubleSide }
+		}, shad));
+		pz.push(CT.merge(oz.bowl, { // inside bottom of the bowl, under the water
+			name: "bowlbottom",
+			circleGeometry: br * 0.62,
+			position: [0, bbot + 0.2, bz],
+			rotation: [-P2, 0, 0],
+			scale: [1, ez, 1]
+		}));
+		// water is a plain (unscaled) disk so spinning it during a flush doesn't wobble
+		// its outline - the swirl spots ride along on it, invisible until flush()
+		pz.push({
+			name: "water",
+			circleGeometry: br * 0.75,
+			circleSegs: 24,
+			position: [0, oz.waterLevel, bz],
+			rotation: [-P2, 0, 0],
+			material: { color: 0x7fb6d6, transparent: true, opacity: 0.75, shininess: 100 },
+			parts: [-1, 1].map((side, i) => ({
+				name: "swirl" + i,
+				circleGeometry: br * 0.18,
+				position: [side * br * 0.38, 0, 0.05],
+				material: { color: 0x2f6f9c, transparent: true, opacity: 0 }
+			}))
+		});
+		pz.push(CT.merge(oz.seat, {
+			name: "seat",
+			torusGeometry: [br - 2, 2, 8, 32],
+			position: [0, oz.seatHeight + 1, bz],
+			rotation: [P2, 0, 0],
+			scale: [1, ez, 1]
+		}, shad));
+		pz.push({
+			name: "lidhinge",
+			position: [0, oz.seatHeight + 3.5, back],
+			parts: [CT.merge(oz.lid, {
+				name: "lid",
+				cylinderGeometry: [br, br, 1.5, 32],
+				position: [0, 0, br * ez],
+				scale: [1, 1, ez]
+			}, shad)]
+		});
+		pz.push(CT.merge(oz.tank, {
+			name: "tank",
+			boxGeometry: [oz.tankWidth, oz.tankHeight, oz.tankDepth],
+			position: [0, oz.seatHeight + 2 + oz.tankHeight / 2, back - 1.5 - oz.tankDepth / 2]
+		}, shad));
+		pz.push(CT.merge(oz.tanklid, {
+			name: "tanklid",
+			boxGeometry: [oz.tankWidth + 2, 2.5, oz.tankDepth + 2],
+			position: [0, oz.seatHeight + 2 + oz.tankHeight + 1.25, back - 1.5 - oz.tankDepth / 2]
+		}, shad));
+		pz.push(CT.merge(oz.handle, {
+			name: "controls",
+			subclass: zero.core.Appliance.Toilet.Handle,
+			toilet: this,
+			position: [-oz.tankWidth / 2 + 5, oz.seatHeight + 2 + oz.tankHeight * 0.8, back - 1.5]
+		}));
+	},
+	init: function(opts) {
+		this.opts = CT.merge(opts, {
+			bowlZ: 4,
+			bowlRadius: 16,
+			bowlHeight: 14,
+			elongation: 1.3, // bowl/seat/lid z stretch
+			seatHeight: 35, // ~40cm
+			waterLevel: 27,
+			tankWidth: 34,
+			tankHeight: 30,
+			tankDepth: 14,
+			swirlSpeed: 6 // radians/sec while flushing
+		}, this.opts);
+		this.onReady(this.regTicker);
+	}
+}, zero.core.Appliance.Leaker);
+
+// flush handle - pivots at the tank face, lever sticks out to the left; toggle() presses
+// it down, flushes, and lets it spring back
+zero.core.Appliance.Toilet.Handle = CT.Class({
+	CLASSNAME: "zero.core.Appliance.Toilet.Handle",
+	toggle: function() {
+		this.adjust("rotation", "z", 0.5);
+		this.opts.toilet.flush();
+		setTimeout(() => this.adjust("rotation", "z", 0), 600);
+	},
+	preassemble: function() {
+		this.opts.parts.push({
+			name: "base",
+			cylinderGeometry: [1.5, 1.5, 1, 12],
+			rotation: [Math.PI / 2, 0, 0],
+			position: [0, 0, 0.5],
+			material: { color: 0x999999, shininess: 80 }
+		}, {
+			name: "lever",
+			boxGeometry: [7, 1.5, 1.5],
+			position: [-3.5, 0, 1.5],
+			material: { color: 0x999999, shininess: 80 }
+		});
+	}
+}, zero.core.Thing);
