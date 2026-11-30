@@ -3,7 +3,8 @@ zero.core.Appliance.Sink = CT.Class({
 	// front faces local +z, back against the wall (-z). like Toilet, position is the
 	// BASE (floor level), not the center. plumbing, not powered (see Appliance.powered).
 	// opts.style picks the basin + whatever holds it up - set by the variety's template,
-	// eg templates.one.appliance.sink.kitchen = { style: "counter", ... }. each style has
+	// eg templates.one.appliance.sink.kitchen = { style: "counter", ... }. styles so far:
+	// pedestal (bathroom), counter (kitchen), tub (laundry). each style has
 	// its own dimension defaults and a build() that pushes its parts and returns where
 	// the shared bits go: the faucet, spout, stream, pool, and lever.
 	// NOTE: style + style dimensions are resolved in preassemble(), NOT init() defaults -
@@ -22,7 +23,8 @@ zero.core.Appliance.Sink = CT.Class({
 				basinTop: 74, // ~85cm
 				basinDepth: 14,
 				faucetHeight: 8,
-				spoutLength: 10
+				spoutLength: 10,
+				poolRise: 2
 			},
 			build: function(d, pz, shad, P2) {
 				const r = d.basinRadius, ez = d.elongation, bz = d.basinZ, top = d.basinTop,
@@ -78,7 +80,8 @@ zero.core.Appliance.Sink = CT.Class({
 				basinDepth: 20,
 				basinZ: 2,
 				faucetHeight: 22,
-				spoutLength: 14
+				spoutLength: 14,
+				poolRise: 3
 			},
 			build: function(d, pz, shad, P2) {
 				const w = d.width, hw = w / 2, back = -d.depth / 2, front = d.depth / 2,
@@ -123,18 +126,75 @@ zero.core.Appliance.Sink = CT.Class({
 					pool: { planeGeometry: [bw * 0.92, bl * 0.92] }
 				};
 			}
+		},
+		tub: { // laundry - deep freestanding basin on four legs, faucet on a thick back ledge
+			defaults: {
+				width: 56, // ~64cm
+				depth: 50, // front to back
+				counterHeight: 78, // rim, ~90cm
+				basinDepth: 30,
+				wallThickness: 3,
+				ledgeDepth: 8, // back wall, thick enough to mount the faucet on
+				faucetHeight: 14,
+				spoutLength: 12,
+				poolRise: 12, // deep tub - fill it noticeably, a thin film reads as the bare bottom
+				poolColor: 0x4f8fbf // deeper blue - pale water vanishes against a shadowed white tub
+			},
+			build: function(d, pz, shad, P2) {
+				const w = d.width, hw = w / 2, hd = d.depth / 2, t = d.wallThickness,
+					top = d.counterHeight, bot = top - d.basinDepth, wy = bot + d.basinDepth / 2,
+					ledgeZ = -hd + d.ledgeDepth / 2, z0 = -hd + d.ledgeDepth, z1 = hd - t,
+					box = (name, base, dims, pos) => pz.push(CT.merge(d[base], {
+						name: name,
+						boxGeometry: dims,
+						position: pos
+					}, shad));
+				box("basinbottom", "basin", [w, t, d.depth], [0, bot - t / 2, 0]);
+				box("basinfront", "basin", [w, d.basinDepth, t], [0, wy, hd - t / 2]);
+				box("basinback", "basin", [w, d.basinDepth, d.ledgeDepth], [0, wy, ledgeZ]);
+				box("basinleft", "basin", [t, d.basinDepth, d.depth], [-hw + t / 2, wy, 0]);
+				box("basinright", "basin", [t, d.basinDepth, d.depth], [hw - t / 2, wy, 0]);
+				[[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(xz, i) {
+					pz.push(CT.merge(d.legs, {
+						name: "leg" + i,
+						boxGeometry: [3, bot - t, 3],
+						position: [xz[0] * (hw - 3), (bot - t) / 2, xz[1] * (hd - 3)],
+						material: { color: 0x888888, shininess: 40 }
+					}, shad));
+				});
+				return {
+					bot: bot, bz: (z0 + z1) / 2, deckTop: top, deckZ: ledgeZ,
+					pool: { planeGeometry: [(w - t * 2) * 0.98, (z1 - z0) * 0.98] }
+				};
+			}
 		}
 	},
 	toggle: function() {
-		const oz = this.opts;
 		this._on = !this._on;
 		this.stream.material.opacity = this._on ? 0.6 : 0;
-		this.pool.material.opacity = this._on ? 0.7 : 0;
-		this.pool.slides({
-			position: { y: this._poolY + (this._on ? oz.poolRise : 0) }
-		}, null, this._on ? 3000 : 1500);
 		this.ambience(this._on ? "faucet" : null);
 		return this._on;
+	},
+	// water level eases toward full (running) or empty (off) at fillTime / drainTime
+	// (seconds for a full rise), per tick rather than via slides() - so toggling mid-fill or
+	// mid-drain just reverses from wherever it is. stays visible while draining, only
+	// fading out over the last fifth of its depth
+	tick: function(dts) {
+		if (!this.pool || !this.isReady()) return;
+		const rise = this._poolRise, target = this._on ? rise : 0;
+		if (this._level == target) return;
+		if (this._on)
+			this._level = Math.min(target, this._level + dts * rise / this._fillTime);
+		else
+			this._level = Math.max(0, this._level - dts * rise / this._drainTime);
+		this.pool.adjust("position", "y", this._poolY + this._level);
+		this.pool.material.opacity = 0.7 * (this._on ? 1 : Math.min(1, this._level / (rise * 0.2)));
+	},
+	onremove: function() { // overrides Leaker's - so also do its cleanup (drip timer, ambience)
+		this.unregTicker();
+		this.unambient();
+		clearTimeout(this.dripper);
+		this.unplug();
 	},
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts,
@@ -145,6 +205,10 @@ zero.core.Appliance.Sink = CT.Class({
 			fy = lay.deckTop + d.faucetHeight, tip = lay.deckZ + d.spoutLength,
 			chrome = { color: 0xcccccc, shininess: 120 };
 		this._poolY = lay.bot + 0.3;
+		this._poolRise = d.poolRise;
+		this._fillTime = d.fillTime || 3;
+		this._drainTime = d.drainTime || Math.max(3, d.poolRise / 2);
+		this._level = 0;
 		pz.push({
 			name: "drain",
 			circleGeometry: 2,
@@ -156,7 +220,7 @@ zero.core.Appliance.Sink = CT.Class({
 			name: "pool",
 			position: [0, this._poolY, lay.bz],
 			rotation: [-P2, 0, 0],
-			material: { color: 0x7fb6d6, transparent: true, opacity: 0, shininess: 100 }
+			material: { color: d.poolColor || 0x7fb6d6, transparent: true, opacity: 0, shininess: 100 }
 		}));
 		pz.push({
 			name: "faucet",
@@ -188,9 +252,9 @@ zero.core.Appliance.Sink = CT.Class({
 		this.opts = CT.merge(opts, {
 			ambon: false,
 			ambients: ["faucet"],
-			audroot: "zero.core.Appliance",
-			poolRise: 2
-		}, this.opts);
+			audroot: "zero.core.Appliance"
+		}, this.opts); // NB: no style-dependent defaults here (see note up top) - poolRise etc live in styles
+		this.onReady(this.regTicker);
 	}
 }, zero.core.Appliance.Leaker);
 
