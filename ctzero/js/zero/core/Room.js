@@ -5,7 +5,9 @@ zero.core.Room = CT.Class({
 		objects: 0
 	},
 	_tickers: [],
-	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave", "toilet", "sink"],
+	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave"],
+	_fixtures: ["gate", "sink", "toilet"], // unpowered built-ins - environment.fixtures{}
+	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator"],
 	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "washer", "dryer", "fridge", "microwave", "toilet", "sink"],
@@ -564,11 +566,24 @@ zero.core.Room = CT.Class({
 			appz[cat] = { parts: [] };
 		return appz[cat];
 	},
-	elecPart: function(cat, app, i) {
-		var base = this.elecBase(cat), pbase = {
-			kind: cat,
-			circuit: base.circuit || "default"
+	fixBase: function(cat) {
+		var fixz = this.opts.fixtures;
+		if (!fixz[cat])
+			fixz[cat] = { parts: [] };
+		return fixz[cat];
+	},
+	// fixtures (environment.fixtures{}) are unpowered built-ins - sinks, toilets, doors -
+	// built like electrical appliances (same subclasses), but flagged fixture (so the
+	// builder saves them back to fixtures{}) and powered: false (never plugged in)
+	elecPart: function(cat, app, i, fixture) {
+		var base = this[fixture ? "fixBase" : "elecBase"](cat), pbase = {
+			kind: cat
 		}, zca = zero.core.Appliance;
+		if (fixture) {
+			pbase.fixture = true;
+			pbase.powered = false;
+		} else
+			pbase.circuit = base.circuit || "default";
 		if (cat == "panel")
 			pbase.thing = "Panel";
 		else if (cat == "waterheater")
@@ -579,15 +594,24 @@ zero.core.Room = CT.Class({
 			i = base.parts.length;
 		return CT.merge(app, {
 			index: i,
-			name: cat + i
+			name: (fixture && this._fixnames[cat] || cat) + i
 		}, pbase);
 	},
 	addElec: function(cat, part, index) {
 		return this.attach(this.elecPart(cat, part, index));
 	},
+	addFix: function(cat, part, index) {
+		return this.attach(this.elecPart(cat, part, index, true));
+	},
 	buildAppliances: function(cat) {
 		var oz = this.opts;
 		oz.parts = oz.parts.concat(this.elecBase(cat).parts.map((a, i) => this.elecPart(cat, a, i)));
+	},
+	buildFixtures: function() {
+		var oz = this.opts, cat;
+		for (cat of this._fixtures)
+			if (oz.fixtures[cat])
+				oz.parts = oz.parts.concat(oz.fixtures[cat].parts.map((a, i) => this.elecPart(cat, a, i, true)));
 	},
 	buildElectrical: function() {
 		var oz = this.opts, pz = oz.parts,
@@ -645,6 +669,7 @@ zero.core.Room = CT.Class({
 		this._structural.forEach(this.buildStruct);
 		["flora", "fauna"].forEach(this.buildNatural);
 		this.buildElectrical();
+		this.buildFixtures();
 	},
 	_ammoize: function() {
 		var zc = zero.core, rigid = zc.ammo.rigid,
@@ -715,6 +740,7 @@ zero.core.Room = CT.Class({
 				circuits: { default: {} },
 				appliances: {}
 			},
+			fixtures: {},
 			skyscale: 10000,
 			shadows: false
 		});

@@ -42,11 +42,18 @@ zero.core.Appliance = CT.Class({
 		this.opts = CT.merge(opts, zero.core.Appliance.tmpopts(this), {
 			circuit: "default"
 		}, this.opts);
+		if ("powered" in this.opts) // per-instance override, eg Room sets powered: false on fixtures
+			this.powered = this.opts.powered;
 		this.onReady(this.initCircuit);
 	}
 }, zero.core.Thing);
 
-zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave", "toilet", "sink"];
+zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave"]; // electrical
+zero.core.Appliance.fixtures = ["gate", "sink", "toilet"]; // unpowered built-ins (see Room._fixtures)
+zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
+	const zca = zero.core.Appliance;
+	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
+};
 zero.core.Appliance.templates = {}; // filled in by one
 
 zero.core.Appliance.tmpopts = function(app) {

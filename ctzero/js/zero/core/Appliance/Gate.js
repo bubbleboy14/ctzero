@@ -33,7 +33,7 @@ zero.core.Appliance.Gate = CT.Class({
 	// doorway check wants. (elevator gates ride along with their elevator, hence the
 	// refresh at cycle start rather than trusting bounds from the last floor)
 	do: function(order, cb) {
-		if (!this.power) return this.log("do(", order, ") aborted - no power!");
+		if (this.powered && !this.power) return this.log("do(", order, ") aborted - no power!");
 		if (this._inUse) return this.log("do(", order, ") aborted - already in use");
 		const oz = this.opts, door = this.door, tars = this.sliders[order], back = {};
 		for (let kind in tars) {

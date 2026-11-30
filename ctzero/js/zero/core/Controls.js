@@ -48,7 +48,6 @@ zero.core.Controls = CT.Class({
 		},
 		flats: ["x", "z"],
 		structs: ["floor", "obstacle", "wall", "ramp", "boulder", "stala"],
-		elecs: ["panel", "bulb", "gate", "elevator", "computer"],
 		camdirs: ["UP", "DOWN", "LEFT", "RIGHT"],
 		cdalias: {"LEFT": "q", "RIGHT": "e", "UP": "r", "DOWN": "f"},
 		dirs: ["w", "s", "a", "d"],
@@ -302,7 +301,7 @@ zero.core.Controls = CT.Class({
 				}
 			}
 			shamount = shifted() ? amount * 2 : amount;
-			if (_.structs.includes(k) || _.elecs.includes(k))
+			if (_.structs.includes(k) || zero.core.Appliance.kinds().includes(k)) // appliances + fixtures
 				target.adjust("position", dir, shamount / 4, true); // but fix..
 			else
 				s.boost = shamount;
