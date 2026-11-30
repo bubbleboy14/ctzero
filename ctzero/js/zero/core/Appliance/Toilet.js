@@ -1,5 +1,6 @@
 zero.core.Appliance.Toilet = CT.Class({
 	CLASSNAME: "zero.core.Appliance.Toilet",
+	powered: false,
 	// front faces local +z, tank at the back (-z). NOTE: position is the BASE (floor
 	// level), not the center - so set y to the floor's y.
 	// - open() flips the lid up/down. the lid hangs off a "lidhinge" pivot part sitting
@@ -9,9 +10,6 @@ zero.core.Appliance.Toilet = CT.Class({
 	// - the flush handle is this.controls (a Toilet.Handle), so vu.clix's togglable flow
 	//   (touch controls -> controls.toggle()) works like the washer/dryer panel buttons
 	// - flush(): water level dips and refills while a swirl spins
-	sound: function(name) { // optional sounds (flush, lid) may not be mapped
-		zero.core.Appliance.audio[name] && this.sfx(zero.core.Appliance.audio[name]);
-	},
 	open: function(cb) {
 		this._lidUp = !this._lidUp;
 		this.sound("lid");

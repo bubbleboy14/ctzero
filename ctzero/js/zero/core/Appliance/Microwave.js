@@ -32,9 +32,6 @@ zero.core.Appliance.Microwave = CT.Class({
 		quiet || this.sound("ding");
 		this.setMode();
 	},
-	sound: function(name) { // optional sounds (ding) may not be mapped
-		zero.core.Appliance.audio[name] && this.sfx(zero.core.Appliance.audio[name]);
-	},
 	setMode: function() {
 		if (!this.isReady()) return;
 		const oz = this.opts, lit = this.power && (this._on || this._open);

@@ -1,5 +1,6 @@
 zero.core.Appliance = CT.Class({
 	CLASSNAME: "zero.core.Appliance",
+	powered: true, // false -> never plugged into a circuit (eg Toilet). plumbing is a separate trait (Leaker)
 	setPower: function(p) { // override?
 		this.power = p;
 	},
@@ -8,14 +9,16 @@ zero.core.Appliance = CT.Class({
 		this.circuit.plug(this);
 	},
 	unplug: function() {
+		if (!this.circuit) return;
 		this.circuit.unplug(this);
 		delete this.circuit;
 	},
 	do: function(order) {
 		this.log("do:", order);
 	},
-	sound: function(name) {
-		this.sfx(zero.core.Appliance.audio[name]);
+	sound: function(name) { // skips sounds that aren't mapped (optional ones like ding, lid)
+		const aud = zero.core.Appliance.audio[name];
+		aud && this.sfx(aud);
 	},
 	onremove: function() {
 		this.unambient();
@@ -23,6 +26,7 @@ zero.core.Appliance = CT.Class({
 	},
 	initCircuit: function() {
 		const oz = this.opts, appy = zero.core.Appliance;
+		if (!this.powered) return;
 		if (oz.ownCircuit) {
 			appy.circuit(oz.circuit).plug(appy.circuit(this.name));
 			return this.plug(this.name);
@@ -42,7 +46,7 @@ zero.core.Appliance = CT.Class({
 	}
 }, zero.core.Thing);
 
-zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave", "toilet"];
+zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave", "toilet", "sink"];
 zero.core.Appliance.templates = {}; // filled in by one
 
 zero.core.Appliance.tmpopts = function(app) {
