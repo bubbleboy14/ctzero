@@ -6,7 +6,7 @@ zero.core.Room = CT.Class({
 	},
 	_tickers: [],
 	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave"],
-	_fixtures: ["gate", "sink", "toilet", "bathtub", "carpentry"], // unpowered built-ins - environment.fixtures{}
+	_fixtures: ["gate", "sink", "toilet", "bathtub", "carpentry", "mirror"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
@@ -590,6 +590,8 @@ zero.core.Room = CT.Class({
 			pbase.thing = "Panel";
 		else if (cat == "carpentry") // fixture carpentry - same Shelf the furn builder makes
 			pbase.thing = "Shelf";
+		else if (cat == "mirror") // fixture mirror - placed by position/rotation, not wall: 0-3
+			pbase.thing = "Mirror";
 		else if (cat == "waterheater")
 			pbase.subclass = zca.WaterHeater;
 		else
