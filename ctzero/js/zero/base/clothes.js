@@ -45,6 +45,46 @@ zero.base.clothes = {
 	},
 	lumbar: {},
 	ribs: {
+		// a sleeveless top: a tube (see ammo._.tube) pinned to a ring around the chest at about
+		// armpit height (y ~-5 - the torso's ~9 in radius there, centered ~1 behind the ribs
+		// bone), down to the hips, flaring to clear the pelvis collider (10.5 + margin), plus
+		// two (rigid) straps over the shoulders. the arms hang right against the torso (their
+		// colliders overlap the torso's - no room for cloth between), so it ignores them: up
+		// top, the arm just covers the pinafore's side, as an armhole would show it
+		pinafore: {
+			boxGeometry: [2, 2, 2], // the (invisible) anchor frame, at the ring's center
+			position: [0, 11.5, 0], // ribs-local: armpit height
+			material: {
+				transparent: true,
+				opacity: 0
+			},
+			onlyTex: ["pinafore", "lstrap", "rstrap"],
+			parts: ["left", "right"].map((side, i) => ({
+				// a half torus from the chest, over the shoulder, to the back, ending at the ring.
+				// rotated so its arc runs front to back (local x -> world -z) with its axis across
+				// the shoulder (local z -> world x), stretched tall, and flattened into a band
+				name: side[0] + "strap",
+				bone: side + "_arm_clavicle",
+				torusGeometry: [7, 0.8, 6, 16, Math.PI],
+				rotation: [0, P2, 0],
+				scale: [1, 1.5, 2.5],
+				// centered over the shoulder, a little back (the upper back bulges more than the
+				// chest): its centerline clears the body by ~0.6-1.7, ending inside the pinafore's top
+				position: [i ? -6.9 : 6.9, -8.1, -3.2]
+			})).concat([{
+				thing: "Cloth",
+				name: "pinafore",
+				tube: true,
+				width: 64, // radius ~10.8: clear of the torso collider (7.5) + margin
+				height: 32, // to the hips
+				segLen: 4,
+				flare: [1, 1, 1, 1.05, 1.15, 1.25], // out over the hips (the pelvis collider)
+				margin: 0.7,
+				ignore: ["arms"],
+				pinned: true,
+				anchorPoints: "full"
+			}])
+		},
 		apron: {
 			boxGeometry: true,
 			scale: [10, 30, 10],
@@ -634,6 +674,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	upperarms: ["left", "right"].map((side, i) => ({ // mesh ~4 in radius (~5.9 at the deltoid), 17 long
 		name: side[0] + "upperarm",
 		bone: side + "_arm_shoulder",
+		group: "arms", // (a sleeveless top ignores them - see ribs.pinafore)
 		capsule: [4.5, 11], // 20 long overall: from the shoulder joint nearly to the elbow
 		sphereGeometry: 4.5,
 		// the arm angles out ~0.25 rad as it goes down (to the elbow at +-4.3, -16.6), so the
@@ -644,6 +685,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	forearms: ["left", "right"].map((side, i) => ({ // mesh ~3.2 in radius at the elbow, ~2.6 lower; 13.8 long
 		name: side[0] + "forearm",
 		bone: side + "_arm_elbow",
+		group: "arms",
 		capsule: [3.9, 8], // 15.8 long overall: elbow to wrist
 		sphereGeometry: 3.9,
 		// the forearm angles out ~0.375 rad and forward ~0.16 (to the wrist at +-5, -12.7, 2.1)
@@ -653,6 +695,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	hands: ["left", "right"].map((side, i) => ({ // hand mesh ~4.7 wide, 6.6 deep, 12 long (to the fingertips)
 		name: side[0] + "hand",
 		bone: side + "_arm_wrist",
+		group: "arms",
 		capsule: [4.5, 6], // 15 long overall (it just encloses the mesh - knuckles, fingertips)
 		sphereGeometry: 4.5,
 		position: [i ? -1.2 : 1.2, -6.6, 0.1]

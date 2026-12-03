@@ -52,7 +52,8 @@ zero.core.ammo = {
 		groups: {
 			left: 64,
 			right: 128,
-			pelvis: 256
+			pelvis: 256,
+			arms: 512
 		},
 		defQuat: {
 			x: 0, y: 0, z: 0, w: 1
