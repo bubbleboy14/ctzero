@@ -31,6 +31,11 @@ zero.base.clothes = {
 				width: 67.5, // circumference = width + segLen = 72 - clear of the pelvis collider (10.5)
 				height: 31.5, // to just below the knee - spinning lifts the hem ~3, and at 27 that bared the knees
 				segLen: 4.5,
+				// collision margin (x3 - see ammo.softBody()): the cloth keeps ~2 off the colliders.
+				// at the default (0.05), the walk "dance" stretched the hem across the swinging
+				// thighs and its own tension pulled it in - ~9 nodes inside the legs on average at
+				// 30fps, vs ~0.5 at 0.7 (1 is barely better, and puffier)
+				margin: 0.7,
 				anchorPoints: "full" // the whole top row
 			}]
 		}
@@ -534,6 +539,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 		// (or briefly pushed into) a tight one shows the body through - at 5.5 a walk still did
 		capsule: [6.5, 19], // from just below the joint to just below the knee
 		sphereGeometry: 6.5,
+		firm: true, // massless (see ammo.kinematic()) - a little less poke-through on a spin-walk
 		position: [i ? 1 : -1, -14.5, -1.5] // bone-local: the axis is a little inside and behind the joint
 	})),
 	shins: ["left", "right"].map((side, i) => ({ // upper shins (mesh ~4.3 below the knee, ~3.2 lower)
@@ -551,6 +557,9 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 		// this clears the nose by ~1 and the crown, ears and back of the head by ~3
 		capsule: [11, 5], // 27 tall overall
 		sphereGeometry: 11,
+		// massless (see ammo.kinematic()): cloth hangs its weight on the head, and sank through one
+		// with mass - a veil's middle sat ~5 deep at 30fps, showing the head, then fell through
+		firm: true,
 		position: [0, 5, 2] // skull center: up and forward of the head bone
 	}],
 	upperarms: ["left", "right"].map((side, i) => ({ // mesh ~4 in radius (~5.9 at the deltoid), 17 long

@@ -453,12 +453,14 @@ zero.core.ammo = {
 		mass && _.rigids.push(thring);
 		return thring;
 	},
-	// massless: for firm anchor frames (a cloth's opts.firmAnchors - see anchor()). bullet's
+	// massless: for firm anchor frames (a cloth's opts.firmAnchors - see anchor()) and firm
+	// colliders (opts.firm - see kbody()). bullet's
 	// anchors (and soft contacts) treat a kinematic with mass as a body their impulses can push
 	// and spin - it doesn't move, so that share of the impulse is just lost. a light frame with
 	// little inertia and anchors far from its center (eg a veil's thin hangspot, anchors ~20
-	// away) soaks up almost all of the pull, and the cloth falls right off. but that give is
-	// load-bearing elsewhere: colliders with mass keep cloth from being shoved through the legs
+	// away) soaks up almost all of the pull, and the cloth falls right off. contacts too: a
+	// veil resting on a head collider with mass sank into it (~5 deep at 30fps) until it fell
+	// through. but that give is load-bearing elsewhere: colliders with mass keep cloth from being shoved through the legs
 	// on a walk, and the skirt's waistband has to give way to the thigh tops (firm, a walk
 	// pokes ~2x the nodes into the legs) - hence opt-in
 	kinematic: function(thring, friction, massless) { // adapts thring
@@ -480,11 +482,13 @@ zero.core.ammo = {
 		thring.userData.resetter();
 		return thring.userData.physicsBody;
 	},
-	kbody: function(thing) { // opts.capsule: [radius, straight height] for a capsule shape
+	// opts.capsule: [radius, straight height] for a capsule shape. opts.firm: massless (see
+	// kinematic()) - for a collider cloth rests its weight on (eg the head under a veil)
+	kbody: function(thing) {
 		const ammo = zero.core.ammo, oz = thing.opts;
 		if (oz.capsule)
 			thing.thring.userData.capsule = oz.capsule;
-		ammo.onReady(() => thing.removed || ammo.kineBody(thing.thring, oz.friction));
+		ammo.onReady(() => thing.removed || ammo.kineBody(thing.thring, oz.friction, oz.firm));
 	},
 	hinge: function(r1, r2, p1, p2, axis) {
 		const ammo = zero.core.ammo;
