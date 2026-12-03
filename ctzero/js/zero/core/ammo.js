@@ -11,9 +11,28 @@ zero.core.ammo = {
 		onreadies: [],
 		consts: {
 			margin: 0.05,
-			damping: 0,//.01,
-			anchorInfluence: 0.5,
-			gravityConstant: -9.8
+			// bullet's own soft body damping (kDP) damps absolute velocity - it calms cloth, but
+			// also kills swinging/flaring and slows cloth getting out of a limb's way. so it's
+			// off by default (per cloth: tweaks.kDP) in favor of relDamping: damping of each
+			// node's velocity relative to its frame's motion (see settle()) - without some, cloth
+			// under real gravity never settles (it sloshed at ~13 units/s, even with no colliders)
+			damping: 0,
+			relDamping: 0.05, // per tick; per cloth: opts.relDamping
+			// kinematics moving farther than this (position + rotation * reach) in a tick get the
+			// tick split into substeps (up to maxSubsteps), interpolating them - bullet doesn't,
+			// so a fast limb (eg a walk step's hip swing) would jump through cloth
+			substep: 2,
+			maxSubsteps: 4,
+			// anchors at full strength + hardness (were 0.5, and bullet's default kAHR 0.7) - under
+			// real gravity, softer anchors let a cloth's anchored edge sag ~1.6 below its frame.
+			// per cloth: opts.anchorInfluence, tweaks.kAHR
+			anchorInfluence: 1,
+			anchorHardness: 1,
+			leap: 15, // a kinematic moving farther than this in one tick teleported (see moveKinematic(), leap())
+			// ~real gravity at our scale (a body is ~95 units tall, so 1 unit ~ 1.8cm) - it was
+			// -9.8, ie ~55x too weak: cloth floated, and anything that lifted it got it stuck.
+			// a Cloth (or its Garment) can scale it with opts.gravity (see gravitate())
+			gravityConstant: -540
 		},
 		STATE: {
 			DISABLE_DEACTIVATION: 4
@@ -33,8 +52,10 @@ zero.core.ammo = {
 		shape: function(thring, s) {
 			const ammo = zero.core.ammo, _ = ammo._, geo = thring.geometry,
 				t = geo && geo.type, pars = geo && geo.parameters,
-				shaper = Ammo[_.geometry2shape[t] || "btBoxShape"];
+				shaper = Ammo[_.geometry2shape[t] || "btBoxShape"], cap = thring.userData.capsule;
 			s = s || thring.scale;
+			if (cap) // [radius, height of the straight middle] - y axis, rounded ends
+				return new Ammo.btCapsuleShape(cap[0], cap[1]);
 			if (t == "SphereGeometry")
 				return new shaper(pars.radius);
 			if (t == "ConeGeometry")
@@ -99,6 +120,70 @@ zero.core.ammo = {
 				c11 = ammo.vector(oddX, pos.y, oddZ);
 			return _.softBodyHelpers.CreatePatch(winfo,
 					c00, c01, c10, c11, coz.numSegsZ + 1, coz.numSegsY + 1, 0, true);
+		},
+		// CreatePatch numbers its nodes row by row from the top: node = row * (numSegsZ + 1) + col.
+		// wrap a (vertical) patch's columns around a vertical axis through its center, then sew
+		// its side edges together - one soft body, so the seam is just more links (bullet can't
+		// link nodes of different soft bodies). the gap between the last column and the first is
+		// one segLen, so the seam links have the same rest length as the rest of the mesh (a
+		// link's rest length is set from its nodes' positions when it's appended - hence wrapping
+		// first). circumference = width + segLen. call before anchoring (anchors remember offsets).
+		// opts.flare: radius multiplier - a number is the hem's (default 1, a straight tube; rows
+		// widen linearly, eg an A-line skirt), or a profile of multipliers spaced evenly from top
+		// to bottom, interpolated per row - eg [1, 1, 1.8] stays straight, then flares out over
+		// the bottom half (bell bottoms). bullet computes rest lengths on the first step, from wherever the
+		// nodes are, so the cone is the cloth's rest shape and it keeps its flare
+		tube: function(cloth, softBody) {
+			const coz = cloth.opts, nz = coz.numSegsZ, ny = coz.numSegsY, row = nz + 1,
+				nodes = softBody.get_m_nodes(), mat = softBody.get_m_materials().at(0),
+				n0 = nodes.at(0).get_m_x(), x0 = n0.x(), z0 = n0.z(),
+				n1 = nodes.at(nz).get_m_x(), x1 = n1.x(), z1 = n1.z(),
+				cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ulen = Math.hypot(x1 - x0, z1 - z0),
+				ux = (x1 - x0) / ulen, uz = (z1 - z0) / ulen, // along the patch...
+				wx = -uz, wz = ux, // ...and across it (the seam ends up on the -w side)
+				r = coz.segLen * row / (2 * Math.PI), fl = coz.flare || 1,
+				prof = Array.isArray(fl) ? (fl.length > 1 ? fl : [fl[0], fl[0]]) : [1, fl],
+				flareAt = t => { // t: 0 (top) to 1 (bottom)
+					const x = t * (prof.length - 1), j = Math.min(Math.floor(x), prof.length - 2);
+					return prof[j] + (prof[j + 1] - prof[j]) * (x - j);
+				},
+				v = new Ammo.btVector3(0, 0, 0), still = new Ammo.btVector3(0, 0, 0);
+			let i, node, th, rr, a, b;
+			for (i = 0; i < nodes.size(); i++) {
+				node = nodes.at(i);
+				th = 2 * Math.PI * (i % row) / row;
+				rr = r * flareAt(Math.floor(i / row) / ny);
+				v.setValue(cx + rr * (Math.sin(th) * ux - Math.cos(th) * wx), node.get_m_x().y(),
+					cz + rr * (Math.sin(th) * uz - Math.cos(th) * wz));
+				node.set_m_x(v);
+				node.set_m_q(v); // previous position too, or bullet sees a huge velocity
+				node.set_m_v(still);
+			}
+			for (i = 0; i <= ny; i++) {
+				a = i * row + nz; // last column...
+				b = i * row; // ...meets the first
+				softBody.appendLink(a, b, mat, false);
+				if (i < ny) {
+					softBody.appendLink(a, b + row, mat, false); // shear
+					softBody.appendFace(a, b, b + row, mat);
+					softBody.appendFace(b + row, a + row, a, mat);
+				}
+			}
+			Ammo.destroy(v);
+			Ammo.destroy(still);
+		},
+		// geometry vertex -> soft body node. mergeVertices() (Thing's bufferGeometry) renumbers
+		// the plane's vertices in order of first appearance, which interleaves the top two rows,
+		// so vertex i isn't node i. a tube's plane has an extra column (closing the seam) that
+		// maps back onto column 0
+		nodeMap: function(cloth) {
+			const coz = cloth.opts, nz = coz.numSegsZ, ny = coz.numSegsY,
+				cols = coz.tube ? nz + 1 : nz, uv = cloth.thring.geometry.attributes.uv, map = [];
+			if (!uv) return;
+			for (let i = 0; i < uv.count; i++)
+				map.push(Math.round((1 - uv.getY(i)) * ny) * (nz + 1)
+					+ Math.round(uv.getX(i) * cols) % (nz + 1));
+			return map;
 		}
 	},
 	setConst: function(k, v) {
@@ -127,22 +212,185 @@ zero.core.ammo = {
 		zero.core.ammo.unRigid(r);
 		zero.core.camera.scene.remove(r);
 	},
+	// dt is in ms (zero.core.util's dt) - bullet wants seconds. (it used to get ms: asking for
+	// ~16.7s per frame, capped at 10 fixed 1/60s steps, ran physics ~10x faster than real time
+	// at ~10x the cost - which also made gravity look ~100x stronger than its -9.8)
 	tick: function(dt) {
-		const ammo = zero.core.ammo, _ = ammo._;
-		if (_.paused || !(_.softs.length || _.rigids.length || _.kinematics.length)) return;
-		let k, s, r;
-		for (k of _.kinematics)
-			ammo.tickKinematic(k);
+		const ammo = zero.core.ammo, _ = ammo._, softs = _.softs, kz = _.kinematics;
+		if (_.paused || !(softs.length || _.rigids.length || kz.length)) return;
+		dt = dt / 1000;
+		let k, s, r, i, n = 1;
+		for (k of kz)
+			n = Math.max(n, ammo.aimKinematic(k));
+		n = Math.min(n, _.consts.maxSubsteps);
+		for (s of softs) {
+			ammo.leap(s);
+			ammo.settle(s, dt);
+		}
 		try {
-			_.physicsWorld.stepSimulation(dt, 10);
+			if (n == 1) {
+				for (k of kz)
+					ammo.moveKinematic(k, 1);
+				for (s of softs)
+					ammo.gravitate(s);
+				_.physicsWorld.stepSimulation(dt, 10);
+			} else {
+				// 0 maxSubSteps: exactly one (variable) step of sdt each. capped, so a long
+				// frame (background tab etc) can't take one huge step and blow up
+				const sdt = Math.min(dt, 1 / 30) / n;
+				for (i = 1; i <= n; i++) {
+					for (k of kz)
+						ammo.moveKinematic(k, i / n);
+					for (s of softs)
+						ammo.gravitate(s); // forces are cleared every step
+					_.physicsWorld.stepSimulation(sdt, 0);
+				}
+			}
 		} catch(e) {
 			CT.log("stepSimulation error: " + e);
 			return ammo.reset();
 		}
-		for (s of _.softs)
+		for (s of softs)
 			ammo.tickSoft(s);
 		for (r of _.rigids)
 			ammo.tickRigid(r);
+	},
+	// where is kinematic k headed this tick (from where it was last tick)? returns the number of
+	// substeps its move calls for (see consts.substep). a teleport (> consts.leap) isn't
+	// interpolated - moveKinematic() places it outright
+	aimKinematic: function(k) {
+		const ud = k.userData, consts = zero.core.ammo._.consts;
+		if (!ud.kto) {
+			ud.kto = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+			ud.kfrom = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+			k.getWorldPosition(ud.kto.p);
+			k.getWorldQuaternion(ud.kto.q);
+		}
+		ud.kfrom.p.copy(ud.kto.p);
+		ud.kfrom.q.copy(ud.kto.q);
+		k.getWorldPosition(ud.kto.p);
+		k.getWorldQuaternion(ud.kto.q);
+		const dist = ud.kfrom.p.distanceTo(ud.kto.p),
+			angle = 2 * Math.acos(Math.min(1, Math.abs(ud.kfrom.q.dot(ud.kto.q))));
+		// a jump without much turning - a limb swinging far is turning, and needs interpolating
+		ud.kjump = dist > consts.leap && angle < 0.5;
+		if (ud.kjump) return 1;
+		if (ud.kreach == undefined) { // how far its surface is from its center, roughly
+			const cap = ud.capsule, geo = k.geometry;
+			if (cap)
+				ud.kreach = cap[0] + cap[1] / 2;
+			else if (geo) {
+				geo.boundingSphere || geo.computeBoundingSphere();
+				k.getWorldScale(zero.core.ammo._.positioner);
+				ud.kreach = geo.boundingSphere.radius * Math.max(zero.core.ammo._.positioner.x,
+					zero.core.ammo._.positioner.y, zero.core.ammo._.positioner.z);
+			} else
+				ud.kreach = 0;
+		}
+		return Math.ceil((dist + angle * ud.kreach) / consts.substep) || 1;
+	},
+	// put kinematic k fraction f of the way along its move. teleported? bullet would derive a
+	// huge velocity from the jump (and hand it to whatever the body touches or anchors - eg
+	// flinging a cloth's top row), so place it outright: for a kinematic body,
+	// setCenterOfMassTransform() sets the interpolation transform to the current one first,
+	// so twice = no motion between them = no velocity
+	moveKinematic: function(k, f) {
+		const ammo = zero.core.ammo, _ = ammo._, ud = k.userData, body = ud.physicsBody,
+			ms = body.getMotionState();
+		if (!ms) return;
+		if (ud.kjump || f == 1) {
+			_.positioner.copy(ud.kto.p);
+			_.quatter.copy(ud.kto.q);
+		} else {
+			_.positioner.copy(ud.kfrom.p).lerp(ud.kto.p, f);
+			THREE.Quaternion.slerp(ud.kfrom.q, ud.kto.q, _.quatter, f);
+		}
+		_.aPositioner.setValue(_.positioner.x, _.positioner.y, _.positioner.z);
+		_.aQuatter.setValue(_.quatter.x, _.quatter.y, _.quatter.z, _.quatter.w);
+		const trans = ammo.transform(_.transformer, _.aPositioner, _.aQuatter);
+		ms.setWorldTransform(trans);
+		if (ud.kjump) {
+			body.setCenterOfMassTransform(trans);
+			body.setCenterOfMassTransform(trans);
+		}
+	},
+	// damp each node's velocity relative to how the frame is moving at that node (its linear
+	// velocity + its spin) - internal sloshing dies down, while the cloth still swings with
+	// (and, spinning with the body, flares out from) its frame. opts.relDamping per cloth
+	settle: function(s, dt) {
+		const _ = zero.core.ammo._, ud = s.userData, f = ud.frame,
+			c = ("relDamping" in ud) ? ud.relDamping : _.consts.relDamping;
+		if (!f || !c || !dt) return;
+		if (!ud.settled)
+			ud.settled = { p: new THREE.Vector3(), q: new THREE.Quaternion(), dq: new THREE.Quaternion(), fresh: true };
+		const st = ud.settled, p = _.positioner, q = _.quatter;
+		f.getWorldPosition(p);
+		f.getWorldQuaternion(q);
+		if (!st.fresh && !ud.leapt) {
+			const ivt = 1 / dt, vx = (p.x - st.p.x) * ivt, vy = (p.y - st.p.y) * ivt,
+				vz = (p.z - st.p.z) * ivt, dq = st.dq.copy(st.q).inverse().premultiply(q);
+			if (dq.w < 0) // shortest way around
+				dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
+			const ha = Math.acos(Math.min(1, dq.w)), sh = Math.sin(ha),
+				k = sh > 1e-6 ? 2 * ha * ivt / sh : 0, wx = dq.x * k, wy = dq.y * k, wz = dq.z * k,
+				nodes = ud.physicsBody.get_m_nodes(), nv = _.aPositioner;
+			let i, n, x, v, rx, ry, rz, fx, fy, fz;
+			for (i = 0; i < nodes.size(); i++) {
+				n = nodes.at(i);
+				x = n.get_m_x();
+				rx = x.x() - p.x;
+				ry = x.y() - p.y;
+				rz = x.z() - p.z;
+				fx = vx + wy * rz - wz * ry; // frame velocity at the node: v + w x r
+				fy = vy + wz * rx - wx * rz;
+				fz = vz + wx * ry - wy * rx;
+				v = n.get_m_v();
+				nv.setValue(v.x() - c * (v.x() - fx), v.y() - c * (v.y() - fy), v.z() - c * (v.z() - fz));
+				n.set_m_v(nv);
+			}
+		}
+		st.p.copy(p);
+		st.q.copy(q);
+		st.fresh = false;
+	},
+	// a cloth's opts.gravity (default 1) scales world gravity for it: the difference is added
+	// as a force on every node. forces are cleared after each internal step, so this assumes
+	// one step per tick (true at 60fps) - at lower framerates the override is partly diluted
+	gravitate: function(s) {
+		const gf = s.userData.gforce;
+		gf && s.userData.physicsBody.addForce(gf);
+	},
+	// when a cloth's frame teleports (spawn, portal, setPositioners...), the anchors yank the
+	// top row across in a single step and the rest of the cloth flips inside out over the
+	// frame (eg a skirt ends up above its belt) and stays there. so: when the frame jumps more
+	// than consts.leap in a tick, first translate the whole soft body by the same amount
+	leap: function(s) {
+		const _ = zero.core.ammo._, ud = s.userData, f = ud.frame, p = _.positioner;
+		if (!f) return;
+		f.getWorldPosition(p);
+		if (ud.framePos) {
+			const dx = p.x - ud.framePos.x, dy = p.y - ud.framePos.y, dz = p.z - ud.framePos.z;
+			if (dx * dx + dy * dy + dz * dz > _.consts.leap * _.consts.leap) {
+				// node by node, previous position too (so no velocity) - not translate(),
+				// which also resets every link's rest length to its current (stretched) length
+				const nodes = ud.physicsBody.get_m_nodes(), v = _.aPositioner;
+				let i, n, x;
+				for (i = 0; i < nodes.size(); i++) {
+					n = nodes.at(i);
+					x = n.get_m_x();
+					v.setValue(x.x() + dx, x.y() + dy, x.z() + dz);
+					n.set_m_x(v);
+					x = n.get_m_q();
+					v.setValue(x.x() + dx, x.y() + dy, x.z() + dz);
+					n.set_m_q(v);
+				}
+				ud.leapt = true;
+				return ud.framePos.copy(p);
+			}
+		} else
+			ud.framePos = new THREE.Vector3();
+		ud.framePos.copy(p);
+		ud.leapt = false;
 	},
 	tickSoft: function(s) {
 		if (!zero.core.camera.visible(s)) return;
@@ -151,10 +399,10 @@ zero.core.ammo = {
 			pos = attrs.position,
 			positions = pos.array,
 			numVerts = positions.length / 3,
-			nodes = s.userData.physicsBody.get_m_nodes();
+			nodes = s.userData.physicsBody.get_m_nodes(), nmap = s.userData.nodeMap;
 		let i, ifloat = 0, node, nodePos;
 		for (i = 0; i < numVerts; i++) {
-			node = nodes.at(i);
+			node = nodes.at(nmap ? nmap[i] : i);
 			nodePos = node.get_m_x();
 			positions[ifloat++] = nodePos.x();
 			positions[ifloat++] = nodePos.y();
@@ -163,11 +411,6 @@ zero.core.ammo = {
 		geo.computeVertexNormals();
 //		geo.computeFaceNormals();
 		pos.needsUpdate = attrs.normal.needsUpdate = true;
-	},
-	tickKinematic: function(k) {
-		const ammo = zero.core.ammo, _ = ammo._,
-			ms = k.userData.physicsBody.getMotionState();
-		ms && ms.setWorldTransform(ammo.kinemaTrans(k));
 	},
 	tickRigid: function(r) {
 		const _ = zero.core.ammo._,
@@ -228,9 +471,11 @@ zero.core.ammo = {
 		thring.userData.resetter();
 		return thring.userData.physicsBody;
 	},
-	kbody: function(thing) {
-		const ammo = zero.core.ammo;
-		ammo.onReady(() => ammo.kineBody(thing.thring, thing.opts.friction));
+	kbody: function(thing) { // opts.capsule: [radius, straight height] for a capsule shape
+		const ammo = zero.core.ammo, oz = thing.opts;
+		if (oz.capsule)
+			thing.thring.userData.capsule = oz.capsule;
+		ammo.onReady(() => ammo.kineBody(thing.thring, oz.friction));
 	},
 	hinge: function(r1, r2, p1, p2, axis) {
 		const ammo = zero.core.ammo;
@@ -242,13 +487,15 @@ zero.core.ammo = {
 	},
 	anchor: function(cloth, anchor, anchorPoints, afriction) {
 		const ammo = zero.core.ammo, consts = ammo._.consts,
-			coz = cloth.opts, endPoint = coz.numSegzZ * coz.numSegzY,
+			coz = cloth.opts, nz = coz.numSegsZ, // node = row * (nz + 1) + col
+			influence = ("anchorInfluence" in coz) ? coz.anchorInfluence : consts.anchorInfluence,
+			endPoint = (nz + 1) * (coz.numSegsY + 1) - 1, // last node
 			softBody = cloth.thring.userData.physicsBody;
 		if (Array.isArray(anchor)) {
 			const aseg = endPoint / anchor.length;
-			anchor.forEach((a, i) => softBody.appendAnchor(aseg * i,
+			anchor.forEach((a, i) => softBody.appendAnchor(Math.floor(aseg * i),
 				ammo.kineBody(coz.garment[a] ? coz.garment[a].thring : a,
-					afriction), false, consts.anchorInfluence));
+					afriction), false, influence));
 		} else {
 			const abod = ammo.kineBody(anchor, afriction);
 			let i, anx = [];
@@ -277,31 +524,49 @@ zero.core.ammo = {
 				anx.push(Math.floor(endPoint / 2));
 			else if (anchorPoints == "corners") {
 				anx.push(0);
-				anx.push(coz.numSegsZ);
-				anx.push(endPoint - coz.numSegsZ);
+				anx.push(nz);
+				anx.push(endPoint - nz); // first node of the bottom row
 				anx.push(endPoint);
 			}
 			else
 				anx = anchorPoints;
 			if (anx != "none")
-				anx.forEach(a => softBody.appendAnchor(a, abod, false, consts.anchorInfluence));
+				anx.forEach(a => softBody.appendAnchor(a, abod, false, influence));
 		}
 	},
 	softBody: function(cloth, anchor, anchorPoints, afriction) {
-		const ammo = zero.core.ammo, _ = ammo._, consts = _.consts,
+		const ammo = zero.core.ammo, _ = ammo._, consts = _.consts, coz = cloth.opts,
 			softBody = _.patch(cloth, anchor), udata = cloth.thring.userData,
-			sbcfg = softBody.get_m_cfg(), m = cloth.opts.margin || consts.margin;
+			sbcfg = softBody.get_m_cfg(), m = coz.margin || consts.margin;
 
+		coz.tube && _.tube(cloth, softBody);
+		coz.ellipsoid || (udata.nodeMap = _.nodeMap(cloth));
+
+		sbcfg.set_kAHR(consts.anchorHardness);
 		sbcfg.set_viterations(10);
 		sbcfg.set_piterations(10);
 
 		consts.damping && sbcfg.set_kDP(consts.damping);
 
 		softBody.setTotalMass(0.9, false);
+		if (udata.gforce) {
+			Ammo.destroy(udata.gforce);
+			delete udata.gforce;
+		}
+		if ("gravity" in coz && coz.gravity != 1) // per node: mass * g * (multiplier - 1)
+			udata.gforce = ammo.vector(0, 0.9 / softBody.get_m_nodes().size()
+				* consts.gravityConstant * (coz.gravity - 1), 0);
 		Ammo.castObject(softBody, Ammo.btCollisionObject).getCollisionShape().setMargin(m * 3);
 		_.physicsWorld.addSoftBody(softBody, 1, -1);
 		udata.physicsBody = softBody;
 		udata.resetter = cloth.resetter;
+		if (anchor && !Array.isArray(anchor)) { // for leap() and settle()
+			udata.frame = anchor;
+			delete udata.framePos;
+			delete udata.settled;
+		}
+		if ("relDamping" in coz)
+			udata.relDamping = coz.relDamping;
 		softBody.setActivationState(_.STATE.DISABLE_DEACTIVATION);
 		_.softs.push(cloth.thring);
 		anchor && ammo.anchor(cloth, anchor, anchorPoints, afriction);

@@ -41,13 +41,19 @@ zero.core.Cloth = CT.Class({
 			opts.frame = opts.scene;
 		opts.scene = zero.core.camera.scene;
 		opts.reallyTrans = opts.material && opts.material.transparent;
+		if (opts.tube && opts.flatDim == "y") {
+			CT.log("Cloth: tube needs a vertical (flatDim z or x) patch - ignoring tube");
+			opts.tube = false;
+		}
 		this.opts = opts = CT.merge(opts, {
 			flatDim: "z",
 			matcat: "Lambert",
 			anchorPoints: "ends",
 			bufferGeometry: true,
 			noAlphaTest: true,
-			planeGeometry: [opts.width, opts.height, opts.numSegsZ, opts.numSegsY],
+			planeGeometry: opts.tube ? // extra column closes the seam (see ammo._.tube/nodeMap)
+				[opts.width + opts.segLen, opts.height, opts.numSegsZ + 1, opts.numSegsY]
+				: [opts.width, opts.height, opts.numSegsZ, opts.numSegsY],
 			material: {
 				transparent: true,
 				opacity: 0,

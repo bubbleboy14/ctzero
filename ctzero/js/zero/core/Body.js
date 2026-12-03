@@ -133,9 +133,29 @@ zero.core.Body = CT.Class({
 			position: [0, -100, 0]
 		});
 	},
-	_ammoize: function() {
+	// a bone-attached collider preset (zero.base.clothes.colliders) - skipped if this body
+	// doesn't have the bone
+	kbone: function(p) {
+		const bi = (this.bones || []).findIndex(b => b.name == p.bone);
+		if (bi == -1)
+			return this.log("kbone(): no", p.bone, "bone - skipping", p.name, "collider");
+		this.attach(CT.merge({
+			bone: bi
+		}, {
+			name: p.name + "kin",
+			kind: "kinebody",
+			onbuild: zero.core.ammo.kbody,
+			material: {
+				transparent: true,
+				opacity: 0
+			}
+		}, JSON.parse(JSON.stringify(p))));
+	},
+	_ammoize: function() { // garments add extras, eg colliders: ["thighs"] (see Garment)
+		const cz = zero.base.clothes.colliders;
 		this.attach(this.kpart("topkin", [0, 20, 0]));
-		this.attach(this.kpart("midkin", [0, -20, 0]));
+		this.kbone(cz.torso[0]);
+		this.kbone(cz.pelvis[0]);
 		this.attach(this.kpart("botkin", [0, -60, 0]));
 	},
 	ammoize: function() {

@@ -1,7 +1,41 @@
 var P2 = Math.PI / 2;
 
 zero.base.clothes = {
-	pelvis: {},
+	pelvis: {
+		// a tube Cloth (side edges sewn together - see ammo._.tube) hung from the frame, fitted
+		// to the default body: its hips are ~9.9 in radius, centered ~4.5 behind the pelvis
+		// bone. the body's default pelvis collider (see Body._ammoize) fills the skirt above the
+		// legs (without it, cloth folds in over the thighs - when sitting, say - and gets stuck
+		// perched on them); the thigh colliders ride the hip joints, so the legs push the skirt
+		// around as they move
+		skirt: {
+			boxGeometry: [2, 2, 2], // the (invisible) anchor frame - kept small, inside the waistband
+			position: [0, 6, -4.5],
+			material: {
+				transparent: true,
+				opacity: 0
+			},
+			onlyTex: ["skirt"],
+			colliders: ["thighs", "shins"], // see zero.base.clothes.colliders
+			parts: [{
+				name: "waistband",
+				torusGeometry: [11.46, 0.8, 8, 32], // the tube's radius: segLen * 16 / 2pi
+				rotation: [P2, 0, 0]
+			}, {
+				thing: "Cloth",
+				name: "skirt",
+				tube: true,
+				// A-line: a fuller hem (2x the waist circumference) stands clear of the knees, has
+				// room for a walking stride, and flares out when spinning. (fuller than ~2 doesn't
+				// help strides further - the extra cloth just bunches against the thighs)
+				flare: 2,
+				width: 67.5, // circumference = width + segLen = 72 - clear of the pelvis collider (10.5)
+				height: 31.5, // to just below the knee - spinning lifts the hem ~3, and at 27 that bared the knees
+				segLen: 4.5,
+				anchorPoints: "full" // the whole top row
+			}]
+		}
+	},
 	lumbar: {},
 	ribs: {
 		apron: {
@@ -477,6 +511,45 @@ zero.base.clothes.head = { // hats
 };
 
 zero.base.clothes.held = zero.base.items; // for backwards compatibility
+
+// collider presets, for a garment's colliders[] - invisible kinematic bodies (Garment adds them
+// as rigids) on bones by name, positioned bone-local, so they don't depend on where the garment
+// itself sits. torso and pelvis are on every (ammoized) body by default (Body._ammoize), so
+// garments only list extras, eg thighs. sized for the default body (ctone models/one/body.js) - physics sizes are world
+// units, so they don't follow bone/body scaling
+zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch on them
+	torso: [{ // chest to belly: ~17 wide, 13 deep, 21 tall
+		name: "torso",
+		bone: "ribs",
+		capsule: [7.5, 6], // 21 tall overall
+		sphereGeometry: 7.5, // (invisible - the capsule is what collides)
+		position: [0, 5, 0.6]
+	}],
+	pelvis: [{ // hips (mesh radius up to ~9.9): full width from just below the hip joints up to the belt line
+		name: "pelvis",
+		bone: "pelvis",
+		capsule: [10.5, 8], // 29 tall overall - the domes reach up into the belly, down between the thighs
+		sphereGeometry: 10.5,
+		position: [0, 4, -4.5] // the hips' center is ~4.5 behind the pelvis bone
+	}],
+	thighs: ["left", "right"].map((side, i) => ({
+		name: side[0] + "thigh",
+		bone: side + "_leg_hip",
+		// the thigh mesh is ~5.3 in radius below the hip (~6.7 at the joint-level ring) down to
+		// ~5.1 at the knee. colliders must enclose the mesh with room to spare: cloth resting on
+		// (or briefly pushed into) a tight one shows the body through - at 5.5 a walk still did
+		capsule: [6.5, 19], // from just below the joint to just below the knee
+		sphereGeometry: 6.5,
+		position: [i ? 1 : -1, -14.5, -1.5] // bone-local: the axis is a little inside and behind the joint
+	})),
+	shins: ["left", "right"].map((side, i) => ({ // upper shins (mesh ~4.3 below the knee, ~3.2 lower)
+		name: side[0] + "shin",
+		bone: side + "_leg_knee",
+		capsule: [4.5, 10], // knee to mid-shin - long garments would want more
+		sphereGeometry: 4.5,
+		position: [i ? -0.5 : 0.5, -6, -0.5]
+	}))
+};
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
 	var isheld = kind == "held";
