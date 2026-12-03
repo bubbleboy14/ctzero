@@ -4,10 +4,10 @@ zero.base.clothes = {
 	pelvis: {
 		// a tube Cloth (side edges sewn together - see ammo._.tube) hung from the frame, fitted
 		// to the default body: its hips are ~9.9 in radius, centered ~4.5 behind the pelvis
-		// bone. the body's default pelvis collider (see Body._ammoize) fills the skirt above the
-		// legs (without it, cloth folds in over the thighs - when sitting, say - and gets stuck
-		// perched on them); the thigh colliders ride the hip joints, so the legs push the skirt
-		// around as they move
+		// bone. the wearer's default colliders (zero.base.clothes.defaultColliders) do the rest:
+		// pelvis fills the skirt above the legs (without it, cloth folds in over the thighs -
+		// when sitting, say - and gets stuck perched on them), and thighs + shins ride the leg
+		// joints, so the legs push the skirt around as they move
 		skirt: {
 			boxGeometry: [2, 2, 2], // the (invisible) anchor frame - kept small, inside the waistband
 			position: [0, 6, -4.5],
@@ -16,7 +16,6 @@ zero.base.clothes = {
 				opacity: 0
 			},
 			onlyTex: ["skirt"],
-			colliders: ["thighs", "shins"], // see zero.base.clothes.colliders
 			parts: [{
 				name: "waistband",
 				torusGeometry: [11.46, 0.8, 8, 32], // the tube's radius: segLen * 16 / 2pi
@@ -353,7 +352,7 @@ zero.base.clothes.head = { // hats
 		}]
 	},
 	veil: {
-		rigids: ["ball", "fb1", "fb2"],
+		rigids: ["fb1", "fb2"], // the ball's just the cap now - the wearer's head collider holds the cloth
 		onlyTex: ["cloth"],
 		parts: [{
 			name: "ball",
@@ -383,7 +382,10 @@ zero.base.clothes.head = { // hats
 			name: "hangspot",
 			boxGeometry: true,
 			scale: [10, 1, 1],
-			position: [0, 20, -17],
+			// the cloth's front edge (where it's anchored) lands 20 ahead of this: at the
+			// hairline, so the veil frames the face (further forward, the edge juts out past
+			// the brow, and pulls the back up enough to show the back of the head)
+			position: [0, 17.5, -9],
 			material: {
 				transparent: true,
 				opacity: 0
@@ -398,6 +400,7 @@ zero.base.clothes.head = { // hats
 			margin: 1,
 			frame: "hangspot",
 			anchorPoints: "thirts",
+			firmAnchors: true, // massless hangspot - see ammo.kinematic()
 			displacement: { x: 0, y: 0, z: 0 }
 		}]
 	},
@@ -406,21 +409,12 @@ zero.base.clothes.head = { // hats
 		rotation: [1, 0, 0],
 		position: [0, 10, 0],
 		scale: [10, 10, 10],
-		rigids: ["sphere"],
-		parts: [{
-			name: "sphere",
-			sphereGeometry: 8,
-			position: [0, 0, 0.8],
-			scale: [0.1, 0.1, 0.1],
-			material: {
-				transparent: true,
-				opacity: 0
-			}
-		}, {
+		parts: [{ // (the wearer's head collider keeps the veil off the face)
 			thing: "Cloth",
 			name: "veil",
 			height: 16,
 			width: 16,
+			firmAnchors: true, // see ammo.kinematic()
 			displacement: { x: 0, y: -10, z: 10 },
 			material: {
 				transparent: true,
@@ -512,11 +506,11 @@ zero.base.clothes.head = { // hats
 
 zero.base.clothes.held = zero.base.items; // for backwards compatibility
 
-// collider presets, for a garment's colliders[] - invisible kinematic bodies (Garment adds them
-// as rigids) on bones by name, positioned bone-local, so they don't depend on where the garment
-// itself sits. torso and pelvis are on every (ammoized) body by default (Body._ammoize), so
-// garments only list extras, eg thighs. sized for the default body (ctone models/one/body.js) - physics sizes are world
-// units, so they don't follow bone/body scaling
+// collider presets - invisible kinematic bodies on bones by name, positioned bone-local, owned
+// (and shared, ref-counted) by the Body (see Body.collide()). every ammoized body gets the
+// defaultColliders below (as does any wearer of a cloth garment); a garment's colliders[] lists
+// extras. sized for the default body (ctone models/one/body.js + head.js) - physics sizes are
+// world units, so they don't follow bone/body scaling
 zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch on them
 	torso: [{ // chest to belly: ~17 wide, 13 deep, 21 tall
 		name: "torso",
@@ -548,8 +542,38 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 		capsule: [4.5, 10], // knee to mid-shin - long garments would want more
 		sphereGeometry: 4.5,
 		position: [i ? -0.5 : 0.5, -6, -0.5]
+	})),
+	head: [{ // skull (head.js): chin (~3 below the head bone) to crown (~15.4 above), ~15.6 wide, 16.6 deep (nose included)
+		name: "head",
+		bone: "head",
+		// roomy: a snug one (9, ~1.3 clear of the back of the skull) showed the head through a
+		// veil - coarse cloth (8-unit segments) cuts corners across a curve, ~2 deep at r9.
+		// this clears the nose by ~1 and the crown, ears and back of the head by ~3
+		capsule: [11, 5], // 27 tall overall
+		sphereGeometry: 11,
+		position: [0, 5, 2] // skull center: up and forward of the head bone
+	}],
+	upperarms: ["left", "right"].map((side, i) => ({ // mesh ~4 in radius (~5.9 at the deltoid), 17 long
+		name: side[0] + "upperarm",
+		bone: side + "_arm_shoulder",
+		capsule: [4.5, 11], // 20 long overall: from the shoulder joint nearly to the elbow
+		sphereGeometry: 4.5,
+		// the arm angles out ~0.25 rad as it goes down (to the elbow at +-4.3, -16.6), so the
+		// capsule's tilted to match, centered ~8 down it
+		rotation: [0, 0, i ? -0.253 : 0.253],
+		position: [i ? -2 : 2, -7.8, 0.9]
+	})),
+	hands: ["left", "right"].map((side, i) => ({ // hand mesh ~4.7 wide, 6.6 deep, 12 long (to the fingertips)
+		name: side[0] + "hand",
+		bone: side + "_arm_wrist",
+		capsule: [4.5, 6], // 15 long overall (it just encloses the mesh - knuckles, fingertips)
+		sphereGeometry: 4.5,
+		position: [i ? -1.2 : 1.2, -6.6, 0.1]
 	}))
 };
+
+// every ammoized body's colliders (see Body._ammoize()) - garments needn't list these
+zero.base.clothes.defaultColliders = ["torso", "pelvis", "thighs", "shins", "head", "upperarms", "hands"];
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
 	var isheld = kind == "held";

@@ -453,20 +453,29 @@ zero.core.ammo = {
 		mass && _.rigids.push(thring);
 		return thring;
 	},
-	kinematic: function(thring, friction) { // adapts thring
+	// massless: for firm anchor frames (a cloth's opts.firmAnchors - see anchor()). bullet's
+	// anchors (and soft contacts) treat a kinematic with mass as a body their impulses can push
+	// and spin - it doesn't move, so that share of the impulse is just lost. a light frame with
+	// little inertia and anchors far from its center (eg a veil's thin hangspot, anchors ~20
+	// away) soaks up almost all of the pull, and the cloth falls right off. but that give is
+	// load-bearing elsewhere: colliders with mass keep cloth from being shoved through the legs
+	// on a walk, and the skirt's waistband has to give way to the thigh tops (firm, a walk
+	// pokes ~2x the nodes into the legs) - hence opt-in
+	kinematic: function(thring, friction, massless) { // adapts thring
 		const _ = zero.core.ammo._;
 		thring.getWorldPosition(_.positioner);
 		thring.getWorldQuaternion(_.quatter);
 
-		const body = _.rigid(thring, null, 1, friction);
+		const body = _.rigid(thring, null, massless ? 0 : 1, friction);
 
 		body.setCollisionFlags(_.FLAGS.CF_KINEMATIC_OBJECT);
+		massless && body.setActivationState(_.STATE.DISABLE_DEACTIVATION); // (_.rigid() only does so with mass)
 		thring.userData.physicsBody = body;
 		_.kinematics.push(thring);
 	},
-	kineBody: function(thring, friction) {
+	kineBody: function(thring, friction, massless) {
 		thring.userData.resetter = function() {
-			thring.userData.physicsBody || zero.core.ammo.kinematic(thring, friction);
+			thring.userData.physicsBody || zero.core.ammo.kinematic(thring, friction, massless);
 		};
 		thring.userData.resetter();
 		return thring.userData.physicsBody;
@@ -475,7 +484,7 @@ zero.core.ammo = {
 		const ammo = zero.core.ammo, oz = thing.opts;
 		if (oz.capsule)
 			thing.thring.userData.capsule = oz.capsule;
-		ammo.onReady(() => ammo.kineBody(thing.thring, oz.friction));
+		ammo.onReady(() => thing.removed || ammo.kineBody(thing.thring, oz.friction));
 	},
 	hinge: function(r1, r2, p1, p2, axis) {
 		const ammo = zero.core.ammo;
@@ -495,9 +504,9 @@ zero.core.ammo = {
 			const aseg = endPoint / anchor.length;
 			anchor.forEach((a, i) => softBody.appendAnchor(Math.floor(aseg * i),
 				ammo.kineBody(coz.garment[a] ? coz.garment[a].thring : a,
-					afriction), false, influence));
+					afriction, coz.firmAnchors), false, influence));
 		} else {
-			const abod = ammo.kineBody(anchor, afriction);
+			const abod = ammo.kineBody(anchor, afriction, coz.firmAnchors); // see kinematic()
 			let i, anx = [];
 			anchorPoints = anchorPoints || "ends";
 			if (anchorPoints == "full")
@@ -506,12 +515,10 @@ zero.core.ammo = {
 			else if (anchorPoints == "ends") {
 				anx.push(0);
 				anx.push(coz.numSegsZ);
-			} else if (anchorPoints == "quarts") {
-				i = coz.numSegsZ / 4;
-				anx.push(i);
-				anx.push(coz.numSegsZ - i);
-			} else if (anchorPoints == "thirts") {
-				i = coz.numSegsZ / 3;
+			} else if (anchorPoints == "quarts" || anchorPoints == "thirts") {
+				// whole nodes, mirrored - a fraction got truncated (eg 7 segments: thirds at
+				// nodes 2 and 4, so a veil hung lopsided off one side)
+				i = Math.round(coz.numSegsZ / (anchorPoints == "quarts" ? 4 : 3));
 				anx.push(i);
 				anx.push(coz.numSegsZ - i);
 			} else if (anchorPoints == "start")

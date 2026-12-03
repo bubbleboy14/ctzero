@@ -1,9 +1,8 @@
 zero.core.Garment = CT.Class({
 	CLASSNAME: "zero.core.Garment",
 	preassemble: function() {
-		const oz = this.opts, pz = oz.parts, otz = oz.onlyTex, ammo = zero.core.ammo;
-		this.addColliders();
-		const rz = oz.rigids;
+		const oz = this.opts, pz = oz.parts, otz = oz.onlyTex, ammo = zero.core.ammo,
+			rz = oz.rigids;
 		let i, p;
 		this.cloths = [];
 		for (i = 0; i < pz.length; i++) {
@@ -22,32 +21,22 @@ zero.core.Garment = CT.Class({
 				this.cloths.push(p.name);
 			}
 		}
+		this.addColliders();
 	},
-	// colliders: ["pelvis", "thighs", ...] - presets from zero.base.clothes.colliders, added as
-	// invisible rigids named collider_NAME (eg collider_lthigh)
+	// colliders: ["thighs", ...] - presets from zero.base.clothes.colliders, shared with (and
+	// ref-counted by) the wearer (see Body.collide()), so they're never doubled up - eg with
+	// the wearer's defaults (zero.base.clothes.defaultColliders), or with another garment's.
+	// cloth needs the body to collide with, so a garment with any ammoizes its wearer
 	addColliders: function() {
-		const oz = this.opts, cz = zero.base.clothes.colliders, names = [];
-		if (!oz.colliders) return;
-		for (let c of oz.colliders) {
-			if (!cz[c]) {
-				this.log("addColliders(): unknown collider", c);
-				continue;
-			}
-			for (let p of cz[c]) {
-				names.push("collider_" + p.name);
-				oz.parts.push(CT.merge({
-					name: "collider_" + p.name,
-					material: {
-						transparent: true,
-						opacity: 0
-					}
-				}, JSON.parse(JSON.stringify(p)))); // copy - Thing may mutate position etc
-			}
-		}
-		oz.rigids = oz.rigids.concat(names); // concat - rigids[] may be the template's
+		const oz = this.opts, wearer = this.wearer;
+		if (!(this.cloths.length || oz.colliders)) return;
+		if (!wearer)
+			return this.log("addColliders(): no wearer - skipping body colliders");
+		wearer.ammoize();
+		oz.colliders && oz.colliders.forEach(c => wearer.collide(c, this));
 	},
 	// a part with a (numeric) bone is attached to that bone instead of to the garment - so a
-	// garment's rigids can follow other joints, eg a skirt's thigh colliders
+	// garment's rigids can follow other joints, eg a part on a leg bone ("left_leg_hip")
 	boneByName: function(p) {
 		const bz = this.opts.bones || [], bi = bz.findIndex(b => b.name == p.bone);
 		if (bi == -1) {
@@ -57,8 +46,13 @@ zero.core.Garment = CT.Class({
 			p.bone = bi;
 	},
 	onremove: function() {
-		for (let r of this.opts.rigids)
-			zero.core.ammo.unKinematic(this[r].thring);
+		const oz = this.opts, wearer = this.wearer;
+		let r, t;
+		for (r of oz.rigids) {
+			t = this[r] && this[r].thring;
+			t && t.userData.physicsBody && zero.core.ammo.unKinematic(t);
+		}
+		wearer && oz.colliders && oz.colliders.forEach(c => wearer.uncollide(c, this));
 	},
 	setTexture: function(tx) {
 		const uobj = { texture: tx }, oz = this.opts;
@@ -75,6 +69,9 @@ zero.core.Garment = CT.Class({
 			zero.core.util.update(p, this[cloth].thring.geometry.boundingSphere.center);
 	},
 	init: function(opts) {
+		this.wearer = this.opts.wearer || opts.wearer; // the Body (see Body.equipper()) - kept out of opts (circular)
+		delete this.opts.wearer;
+		delete opts.wearer;
 		const bodpart = this.opts.bodpart = this.opts.kind.split("_").pop();
 		this.opts = opts = CT.merge(zero.base.clothes[bodpart][this.opts.name], opts, {
 			rigids: [],

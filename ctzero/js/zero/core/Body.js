@@ -101,19 +101,6 @@ zero.core.Body = CT.Class({
 			lopts.bone = 4;
 		this.opts.parts.push(lopts);
 	},
-	kpart: function(name, pos) {
-		return {
-			name: name,
-			position: pos,
-			kind: "kinebody",
-			sphereGeometry: 10,
-			onbuild: zero.core.ammo.kbody,
-			material: {
-				transparent: true,
-				opacity: 0
-			}
-		};
-	},
 	preassemble: function() {
 		var pz = zero.core.util.directorize(this.opts.parts);
 		Object.keys(this._lookers).forEach(this._looker);
@@ -151,12 +138,37 @@ zero.core.Body = CT.Class({
 			}
 		}, JSON.parse(JSON.stringify(p))));
 	},
-	_ammoize: function() { // garments add extras, eg colliders: ["thighs"] (see Garment)
-		const cz = zero.base.clothes.colliders;
-		this.attach(this.kpart("topkin", [0, 20, 0]));
-		this.kbone(cz.torso[0]);
-		this.kbone(cz.pelvis[0]);
-		this.attach(this.kpart("botkin", [0, -60, 0]));
+	// shared kinematic colliders: presets from zero.base.clothes.colliders, ref-counted by user
+	// (the body itself, garments...) - so two garments wanting the same preset (or a garment
+	// wanting a body default) share one, and it stays until its last user lets go
+	collide: function(cname, user) {
+		const cz = zero.base.clothes.colliders, cols = this._colliders;
+		if (!cz[cname])
+			return this.log("collide(): unknown collider", cname);
+		const users = cols[cname] = cols[cname] || [];
+		if (users.includes(user)) return;
+		users.push(user);
+		users.length == 1 && this.onReady(() => {
+			if (this._colliders[cname] == users) // not let go (uncollide()) in the meantime
+				cz[cname].forEach(p => this.kbone(p));
+		});
+	},
+	uncollide: function(cname, user) {
+		const users = this._colliders[cname];
+		if (!users || !users.includes(user)) return;
+		CT.data.remove(users, user);
+		if (users.length) return;
+		delete this._colliders[cname];
+		let p, k;
+		for (p of zero.base.clothes.colliders[cname]) {
+			k = this[p.name + "kin"];
+			if (!k) continue; // skipped (no such bone) or not built yet
+			k.thring && k.thring.userData.physicsBody && zero.core.ammo.unKinematic(k.thring);
+			this.detach(k.name);
+		}
+	},
+	_ammoize: function() { // garments add extras (see Garment.colliders)
+		zero.base.clothes.defaultColliders.forEach(c => this.collide(c, this));
 	},
 	ammoize: function() {
 		if (this._ammoized) return;
@@ -274,7 +286,7 @@ zero.core.Body = CT.Class({
 		var az = this.torso.arms, bz = this.bones, bm = this.bmap, xpos = 5,
 			gmap = this.gearmap, gars = this.garments, gthing, propts = {},
 			itemz = this.items, heldz = this.held, bagged = this.bagged,
-			per = this.person, boz = this.opts, isitem, isgarment;
+			per = this.person, boz = this.opts, bod = this, isitem, isgarment;
 		return function(gdata) {
 			if (!("bone" in gdata)) {
 				if (bagger) {
@@ -292,8 +304,10 @@ zero.core.Body = CT.Class({
 			isitem = gdata.thing == "Item";
 			if (isitem)
 				propts.person = per;
-			else if (isgarment && boz.adder)
-				propts.clothAdder = boz.adder;
+			else if (isgarment) {
+				propts.wearer = bod; // for colliders (see Garment) - pulled out of opts by Garment.init()
+				boz.adder && (propts.clothAdder = boz.adder);
+			}
 			gthing = gmap[gdata.key || gdata.fakeKey] = zero.core.util.thing(CT.merge(propts, gdata, {
 				bones: bz,
 				onbuild: held && az[g].hand.grasp,
@@ -547,6 +561,7 @@ zero.core.Body = CT.Class({
 //		opts.frustumCulled = false; // TODO: figure out real problem and fix!!!
 		this.gearmap = {};
 		this.garments = {};
+		this._colliders = {}; // name: [users] - see collide()
 		this.items = {};
 		this.held = {};
 		this.bagged = { back: {}, hip: {} };
