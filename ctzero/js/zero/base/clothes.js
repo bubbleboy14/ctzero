@@ -36,6 +36,9 @@ zero.base.clothes = {
 				// thighs and its own tension pulled it in - ~9 nodes inside the legs on average at
 				// 30fps, vs ~0.5 at 0.7 (1 is barely better, and puffier)
 				margin: 0.7,
+				// stitched to the waistband (see ammo.pin()): anchored, its top row hung ~2 below the
+				// band at rest, and got dragged 3-7 off it walking, 14-19 sprinting
+				pinned: true,
 				anchorPoints: "full" // the whole top row
 			}]
 		}
@@ -131,7 +134,47 @@ zero.base.clothes = {
 				displacement: { x: 0, y: -40, z: -10 }
 			}]
 		},
+		// a cloak that stays on: an open wrap (see ammo._.tube) hung from a collar at the base of
+		// the neck - its whole top row pinned to it (see ammo.pin()), open in front,
+		// flaring out over the shoulders (the wearer's shoulders colliders) down to the knees.
+		// the collar sits in the narrow gap between the head collider's lower dome and the
+		// shoulders - its ring touches them a little (anchored, so it holds; the torus covers it)
 		cloak: {
+			boxGeometry: [2, 2, 2], // the (invisible) anchor frame, at the collar's center
+			position: [0, -0.6, 0.5], // the base of the neck, resting on the shoulders colliders' inner ends
+			material: {
+				transparent: true,
+				opacity: 0
+			},
+			onlyTex: ["cloak"],
+			parts: [{
+				name: "collar",
+				torusGeometry: [8, 0.7, 8, 32], // the wrap's top radius: width / (2pi * wrap)
+				rotation: [P2, 0, 0]
+			}, {
+				thing: "Cloth",
+				name: "cloak",
+				wrap: 0.8, // open in front (at 0.9, the front edges met - a bell, not a cloak)
+				width: 40,
+				height: 64, // to just below the knee
+				segLen: 4,
+				// per row (17 rows): straight out over the shoulders (row 1 clears them), then a
+				// bell out past the arms - the hands hang at +-24, and a narrower cloak (2.7 at
+				// the hem, ~19.6 at the hands) wrapped tight over the arms, its stretched faces
+				// cutting across them
+				flare: [1, 2, 2.2, 2.4, 2.6, 2.75, 2.9, 3, 3.1, 3.2, 3.25, 3.3, 3.35, 3.4, 3.4, 3.4, 3.4],
+				// (see the skirt) the flare spreads its columns 8-14 apart, and faces that wide cut
+				// corners across rounded shoulders/arms between nodes: at rest, faces sat >1 into
+				// the colliders ~4x as much at 0.7 (shoulders, forearms, hands showing). 1.2 is a
+				// little less puffy, but leaves the shoulders ~1.8 deep
+				margin: 1.5,
+				pinned: true, // stitched to the collar (see ammo.pin()) - anchors gave way
+				anchorPoints: "full" // the whole top row
+			}]
+		},
+		// the old cloak: a big sheet dropped over the shoulders - no anchors, it just balances
+		// (on its frame, a box about the size of the shoulders)
+		slipcloak: {
 			boxGeometry: true,
 			scale: [22, 44, 22],
 			position: [0, -15, 0],
@@ -562,6 +605,19 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 		firm: true,
 		position: [0, 5, 2] // skull center: up and forward of the head bone
 	}],
+	// the tops of the shoulders and the upper chest, neck to arm: the body's top surface runs
+	// from y ~7.4 beside the neck down to ~4.3 at the shoulder (a ~21deg slope), and the chest
+	// fills out forward of it, between there and the torso collider. without these, a cloak hung
+	// on nothing but the upperarms' domes (and the cloth sank into them). stands ~0.9 above the
+	// shoulder tops; a few chest verts stay just outside (< 1)
+	shoulders: ["left", "right"].map((side, i) => ({
+		name: side[0] + "shoulder",
+		bone: side + "_arm_clavicle",
+		capsule: [5, 8], // 18 long: from beside the neck out to the shoulder joint
+		sphereGeometry: 5,
+		rotation: [0, 0, i ? -1.2 : 1.2], // lying along the shoulder line, sloping down and out
+		position: [i ? -6.9 : 6.9, -3.15, -2.2]
+	})),
 	upperarms: ["left", "right"].map((side, i) => ({ // mesh ~4 in radius (~5.9 at the deltoid), 17 long
 		name: side[0] + "upperarm",
 		bone: side + "_arm_shoulder",
@@ -571,6 +627,15 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 		// capsule's tilted to match, centered ~8 down it
 		rotation: [0, 0, i ? -0.253 : 0.253],
 		position: [i ? -2 : 2, -7.8, 0.9]
+	})),
+	forearms: ["left", "right"].map((side, i) => ({ // mesh ~3.2 in radius at the elbow, ~2.6 lower; 13.8 long
+		name: side[0] + "forearm",
+		bone: side + "_arm_elbow",
+		capsule: [3.9, 8], // 15.8 long overall: elbow to wrist
+		sphereGeometry: 3.9,
+		// the forearm angles out ~0.375 rad and forward ~0.16 (to the wrist at +-5, -12.7, 2.1)
+		rotation: [-0.16, 0, i ? -0.375 : 0.375],
+		position: [i ? -2.6 : 2.6, -6.4, 1.2]
 	})),
 	hands: ["left", "right"].map((side, i) => ({ // hand mesh ~4.7 wide, 6.6 deep, 12 long (to the fingertips)
 		name: side[0] + "hand",
@@ -582,7 +647,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 };
 
 // every ammoized body's colliders (see Body._ammoize()) - garments needn't list these
-zero.base.clothes.defaultColliders = ["torso", "pelvis", "thighs", "shins", "head", "upperarms", "hands"];
+zero.base.clothes.defaultColliders = ["torso", "pelvis", "thighs", "shins", "head", "shoulders", "upperarms", "forearms", "hands"];
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
 	var isheld = kind == "held";

@@ -41,9 +41,9 @@ zero.core.Cloth = CT.Class({
 			opts.frame = opts.scene;
 		opts.scene = zero.core.camera.scene;
 		opts.reallyTrans = opts.material && opts.material.transparent;
-		if (opts.tube && opts.flatDim == "y") {
-			CT.log("Cloth: tube needs a vertical (flatDim z or x) patch - ignoring tube");
-			opts.tube = false;
+		if ((opts.tube || opts.wrap) && opts.flatDim == "y") {
+			CT.log("Cloth: tube/wrap needs a vertical (flatDim z or x) patch - ignoring it");
+			opts.tube = opts.wrap = false;
 		}
 		this.opts = opts = CT.merge(opts, {
 			flatDim: "z",

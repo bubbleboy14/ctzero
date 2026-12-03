@@ -29,6 +29,11 @@ zero.core.ammo = {
 			anchorInfluence: 1,
 			anchorHardness: 1,
 			leap: 15, // a kinematic moving farther than this in one tick teleported (see moveKinematic(), leap())
+			// cloth-vs-collider contact samples each collider's distance field on a lazily
+			// built, cached grid - bullet's default voxel (0.25) is meant for meters, and our
+			// units are ~55x smaller, so every limb motion built thousands of new tiny cells:
+			// a walking body's cloth took ~300ms/tick, vs ~5ms at rest. see sdfVoxel()
+			sdfVoxel: 2, // 1-2: ~same contacts, 6-17x faster than 0.25; 3 starts missing (the skirt)
 			// ~real gravity at our scale (a body is ~95 units tall, so 1 unit ~ 1.8cm) - it was
 			// -9.8, ie ~55x too weak: cloth floated, and anything that lifted it got it stuck.
 			// a Cloth (or its Garment) can scale it with opts.gravity (see gravitate())
@@ -132,16 +137,23 @@ zero.core.ammo = {
 		// widen linearly, eg an A-line skirt), or a profile of multipliers spaced evenly from top
 		// to bottom, interpolated per row - eg [1, 1, 1.8] stays straight, then flares out over
 		// the bottom half (bell bottoms). bullet computes rest lengths on the first step, from wherever the
-		// nodes are, so the cone is the cloth's rest shape and it keeps its flare
-		tube: function(cloth, softBody) {
+		// nodes are, so the cone is the cloth's rest shape and it keeps its flare.
+		// opts.wrap (instead of opts.tube): an OPEN wrap - just that fraction of the way around (eg
+		// 0.9), not sewn, its middle at the back of the frame (frame: the anchor thring), so the
+		// opening faces the frame's front (+z) whichever way the wearer's facing - eg a cloak
+		tube: function(cloth, softBody, frame) {
 			const coz = cloth.opts, nz = coz.numSegsZ, ny = coz.numSegsY, row = nz + 1,
+				wrap = coz.tube ? 1 : coz.wrap, open = wrap < 1,
 				nodes = softBody.get_m_nodes(), mat = softBody.get_m_materials().at(0),
 				n0 = nodes.at(0).get_m_x(), x0 = n0.x(), z0 = n0.z(),
 				n1 = nodes.at(nz).get_m_x(), x1 = n1.x(), z1 = n1.z(),
 				cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ulen = Math.hypot(x1 - x0, z1 - z0),
-				ux = (x1 - x0) / ulen, uz = (z1 - z0) / ulen, // along the patch...
-				wx = -uz, wz = ux, // ...and across it (the seam ends up on the -w side)
-				r = coz.segLen * row / (2 * Math.PI), fl = coz.flare || 1,
+				fq = open && frame && frame.getWorldQuaternion(new THREE.Quaternion()),
+				fx = fq && new THREE.Vector3(1, 0, 0).applyQuaternion(fq).setY(0).normalize(),
+				ux = fx ? fx.x : (x1 - x0) / ulen, uz = fx ? fx.z : (z1 - z0) / ulen, // along the patch (or the frame's x)...
+				wx = -uz, wz = ux, // ...and across it (the seam - or an open wrap's middle - ends up on the -w side)
+				// an open wrap's columns span its arc exactly (no seam gap)
+				r = coz.segLen * (open ? nz : row) / (2 * Math.PI * wrap), fl = coz.flare || 1,
 				prof = Array.isArray(fl) ? (fl.length > 1 ? fl : [fl[0], fl[0]]) : [1, fl],
 				flareAt = t => { // t: 0 (top) to 1 (bottom)
 					const x = t * (prof.length - 1), j = Math.min(Math.floor(x), prof.length - 2);
@@ -151,7 +163,7 @@ zero.core.ammo = {
 			let i, node, th, rr, a, b;
 			for (i = 0; i < nodes.size(); i++) {
 				node = nodes.at(i);
-				th = 2 * Math.PI * (i % row) / row;
+				th = open ? 2 * Math.PI * wrap * ((i % row) / nz - 0.5) : 2 * Math.PI * (i % row) / row;
 				rr = r * flareAt(Math.floor(i / row) / ny);
 				v.setValue(cx + rr * (Math.sin(th) * ux - Math.cos(th) * wx), node.get_m_x().y(),
 					cz + rr * (Math.sin(th) * uz - Math.cos(th) * wz));
@@ -159,7 +171,7 @@ zero.core.ammo = {
 				node.set_m_q(v); // previous position too, or bullet sees a huge velocity
 				node.set_m_v(still);
 			}
-			for (i = 0; i <= ny; i++) {
+			for (i = 0; !open && i <= ny; i++) {
 				a = i * row + nz; // last column...
 				b = i * row; // ...meets the first
 				softBody.appendLink(a, b, mat, false);
@@ -226,13 +238,16 @@ zero.core.ammo = {
 		for (s of softs) {
 			ammo.leap(s);
 			ammo.settle(s, dt);
+			ammo.aimPins(s);
 		}
 		try {
 			if (n == 1) {
 				for (k of kz)
 					ammo.moveKinematic(k, 1);
-				for (s of softs)
+				for (s of softs) {
+					ammo.movePins(s, 1);
 					ammo.gravitate(s);
+				}
 				_.physicsWorld.stepSimulation(dt, 10);
 			} else {
 				// 0 maxSubSteps: exactly one (variable) step of sdt each. capped, so a long
@@ -241,8 +256,10 @@ zero.core.ammo = {
 				for (i = 1; i <= n; i++) {
 					for (k of kz)
 						ammo.moveKinematic(k, i / n);
-					for (s of softs)
+					for (s of softs) {
+						ammo.movePins(s, i / n);
 						ammo.gravitate(s); // forces are cleared every step
+					}
 					_.physicsWorld.stepSimulation(sdt, 0);
 				}
 			}
@@ -250,8 +267,10 @@ zero.core.ammo = {
 			CT.log("stepSimulation error: " + e);
 			return ammo.reset();
 		}
-		for (s of softs)
+		for (s of softs) {
+			ammo.bound(s);
 			ammo.tickSoft(s);
+		}
 		for (r of _.rigids)
 			ammo.tickRigid(r);
 	},
@@ -312,6 +331,35 @@ zero.core.ammo = {
 		if (ud.kjump) {
 			body.setCenterOfMassTransform(trans);
 			body.setCenterOfMassTransform(trans);
+		}
+	},
+	// pinned nodes (a cloth's opts.pinned - see pin()): where are they headed this tick? their
+	// spots on the frame, from wherever they were put last tick
+	aimPins: function(s) {
+		const pz = s.userData.pins;
+		if (!pz) return;
+		const m = s.userData.frame.matrixWorld, jump = s.userData.leapt; // (leap() updated the matrix)
+		for (const p of pz) {
+			p.from.copy(jump ? p.local : p.to); // teleported? no sweeping across the gap
+			jump && p.from.applyMatrix4(m);
+			p.to.copy(p.local).applyMatrix4(m);
+		}
+	},
+	// put pinned nodes fraction f of the way there. massless (infinitely heavy), so the solver
+	// never moves them - and still (no velocity), or bullet's integration would carry them on
+	movePins: function(s, f) {
+		const pz = s.userData.pins;
+		if (!pz) return;
+		const _ = zero.core.ammo._, nodes = s.userData.physicsBody.get_m_nodes(),
+			v = _.aPositioner, still = _.pinStill || (_.pinStill = new Ammo.btVector3(0, 0, 0));
+		let p, n;
+		for (p of pz) {
+			n = nodes.at(p.i);
+			_.positioner.copy(p.from).lerp(p.to, f);
+			v.setValue(_.positioner.x, _.positioner.y, _.positioner.z);
+			n.set_m_x(v);
+			n.set_m_q(v);
+			n.set_m_v(still);
 		}
 	},
 	// damp each node's velocity relative to how the frame is moving at that node (its linear
@@ -392,7 +440,28 @@ zero.core.ammo = {
 		ud.framePos.copy(p);
 		ud.leapt = false;
 	},
+	// a cloth's bounding sphere (what camera.visible() tests - see tickSoft()), measured from its
+	// nodes every tick, drawn or not (one pass: their box's center, half its diagonal). it used
+	// to be parked at the wearer's position by a 300ms timer (Body.fixBounds()), so running
+	// left it behind - out of view, the cloth stopped being drawn, and seemed to fly off
+	bound: function(s) {
+		const geo = s.geometry;
+		if (!geo) return;
+		const bs = geo.boundingSphere || (geo.boundingSphere = new THREE.Sphere()),
+			nodes = s.userData.physicsBody.get_m_nodes(), n = nodes.size();
+		let i, x, X, Y, Z, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+		for (i = 0; i < n; i++) {
+			x = nodes.at(i).get_m_x();
+			X = x.x(); Y = x.y(); Z = x.z();
+			X < x0 && (x0 = X); X > x1 && (x1 = X);
+			Y < y0 && (y0 = Y); Y > y1 && (y1 = Y);
+			Z < z0 && (z0 = Z); Z > z1 && (z1 = Z);
+		}
+		bs.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+		bs.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2;
+	},
 	tickSoft: function(s) {
+		s.frusted = 0; // no cached verdict (see camera.visible()) - a moving cloth's is stale fast
 		if (!zero.core.camera.visible(s)) return;
 		const geo = s.geometry,
 			attrs = geo.attributes,
@@ -541,16 +610,33 @@ zero.core.ammo = {
 			}
 			else
 				anx = anchorPoints;
-			if (anx != "none")
+			if (anx == "none") return;
+			if (coz.pinned)
+				ammo.pin(cloth, anchor, anx);
+			else
 				anx.forEach(a => softBody.appendAnchor(a, abod, false, influence));
 		}
+	},
+	// opts.pinned: instead of anchors, stitch the anchor points to the frame outright - massless
+	// nodes, placed on the frame every step (see aimPins(), movePins()). bullet's anchors are
+	// soft constraints, solved along with everything else: a cloak's anchored collar got
+	// dragged 5-15 off its frame by the arms swinging into the cloak, or just by a spin flaring
+	// it out - and more solver iterations didn't help. pins don't give at all
+	pin: function(cloth, frame, anx) {
+		const ud = cloth.thring.userData, sb = ud.physicsBody, nodes = sb.get_m_nodes(),
+			inv = new THREE.Matrix4().getInverse(frame.matrixWorld);
+		ud.pins = anx.map(i => {
+			const x = nodes.at(i).get_m_x(), w = new THREE.Vector3(x.x(), x.y(), x.z());
+			sb.setMass(i, 0);
+			return { i: i, local: w.clone().applyMatrix4(inv), from: w.clone(), to: w };
+		});
 	},
 	softBody: function(cloth, anchor, anchorPoints, afriction) {
 		const ammo = zero.core.ammo, _ = ammo._, consts = _.consts, coz = cloth.opts,
 			softBody = _.patch(cloth, anchor), udata = cloth.thring.userData,
 			sbcfg = softBody.get_m_cfg(), m = coz.margin || consts.margin;
 
-		coz.tube && _.tube(cloth, softBody);
+		(coz.tube || coz.wrap) && _.tube(cloth, softBody, anchor);
 		coz.ellipsoid || (udata.nodeMap = _.nodeMap(cloth));
 
 		sbcfg.set_kAHR(consts.anchorHardness);
@@ -633,6 +719,7 @@ zero.core.ammo = {
 			_.broadphase, _.solver, _.collisionConfiguration, _.softBodySolver);
 		_.physicsWorld.setGravity(_.gravityVector);
 		_.physicsWorld.getWorldInfo().set_m_gravity(_.gravityVector);
+		ammo.sdfVoxel(_.consts.sdfVoxel);
 
 		_.transformer = new Ammo.btTransform();
 		_.positioner = new THREE.Vector3();
@@ -643,6 +730,24 @@ zero.core.ammo = {
 		_.ready = true;
 		_.onreadies.forEach(cb => cb());
 		_.onload && _.onload();
+	},
+	// set the soft body world's sparse SDF voxel size (see consts.sdfVoxel). ammo doesn't
+	// expose btSparseSdf, so this finds it in wasm memory, in the btSoftBodyWorldInfo after
+	// m_gravity: cells (hashed array: size, capacity, data, owns), voxelsz, puid, ncells,
+	// m_clampCells - only written if all of that matches (fresh: voxelsz 0.25, no cells)
+	sdfVoxel: function(size) {
+		const wi = zero.core.ammo._.physicsWorld.getWorldInfo(), I = Ammo.HEAP32, F = Ammo.HEAPF32,
+			base = Ammo.getPointer && I && F && Ammo.getPointer(wi) >> 2;
+		if (!size || !base) return;
+		for (let o = 0; o < 64; o++) {
+			const a = base + o;
+			if (I[a] > 0 && I[a] == I[a + 1] && I[a + 3] == 1 && F[a + 4] == 0.25
+				&& I[a + 5] == 0 && I[a + 6] == 0 && I[a + 7] == 256 * 1024) {
+				F[a + 4] = size;
+				return CT.log("ammo.sdfVoxel(): " + size);
+			}
+		}
+		CT.log("ammo.sdfVoxel(): btSparseSdf not found - voxels stay at 0.25");
 	},
 	unload: function() {
 		const ammo = zero.core.ammo, _ = ammo._, resetters = [],

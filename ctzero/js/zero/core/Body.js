@@ -208,7 +208,6 @@ zero.core.Body = CT.Class({
 		ropts.body && this._applyMod(ropts.body);
 		this.torso.move(ropts);
 		this.spine.move(ropts.spine);
-		this._moving = true;
 	},
 	resize: function(ropts) {
 		ropts.body && this._applyMod(ropts.body);
@@ -360,21 +359,7 @@ zero.core.Body = CT.Class({
 		this.bagged[area][side].remove();
 		delete this.bagged[area][side];
 	},
-	fixBounds: function() {
-		var gars = Object.values(this.garments);
-		if (!gars.length) return;
-		if (this._moving == false) { // neither true nor undefined
-			this._boundFixer = setTimeout(this.fixBounds, 2000);
-			return;
-		}
-		this._moving = false;
-		var g, p = this.position(null, true);
-		for (g of gars)
-			g.fixBounds(p);
-		this._boundFixer = setTimeout(this.fixBounds, 300);
-	},
 	onremove: function() {
-		clearTimeout(this._boundFixer);
 		this.ungear(); // anything else???
 	},
 	setBob: function(rebob) {
@@ -565,6 +550,5 @@ zero.core.Body = CT.Class({
 		this.items = {};
 		this.held = {};
 		this.bagged = { back: {}, hip: {} };
-		this._boundFixer = setTimeout(this.fixBounds, 5000);
 	}
 }, zero.core.Thing);

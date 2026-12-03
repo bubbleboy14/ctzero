@@ -62,12 +62,6 @@ zero.core.Garment = CT.Class({
 		else
 			this.parts.forEach(p => p.update(uobj));
 	},
-	fixBounds: function(p) {
-		if (!this.isReady())
-			return this.log("skipping fixBounds() - not ready");
-		for (let cloth of this.cloths)
-			zero.core.util.update(p, this[cloth].thring.geometry.boundingSphere.center);
-	},
 	init: function(opts) {
 		this.wearer = this.opts.wearer || opts.wearer; // the Body (see Body.equipper()) - kept out of opts (circular)
 		delete this.opts.wearer;
