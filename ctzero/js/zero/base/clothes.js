@@ -570,6 +570,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	pelvis: [{ // hips (mesh radius up to ~9.9): full width from just below the hip joints up to the belt line
 		name: "pelvis",
 		bone: "pelvis",
+		group: "pelvis", // (pant legs ignore it - see pants())
 		capsule: [10.5, 8], // 29 tall overall - the domes reach up into the belly, down between the thighs
 		sphereGeometry: 10.5,
 		position: [0, 4, -4.5] // the hips' center is ~4.5 behind the pelvis bone
@@ -577,6 +578,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	thighs: ["left", "right"].map((side, i) => ({
 		name: side[0] + "thigh",
 		bone: side + "_leg_hip",
+		group: side, // (the other pant leg ignores it - see pants())
 		// the thigh mesh is ~5.3 in radius below the hip (~6.7 at the joint-level ring) down to
 		// ~5.1 at the knee. colliders must enclose the mesh with room to spare: cloth resting on
 		// (or briefly pushed into) a tight one shows the body through - at 5.5 a walk still did
@@ -588,9 +590,20 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	shins: ["left", "right"].map((side, i) => ({ // upper shins (mesh ~4.3 below the knee, ~3.2 lower)
 		name: side[0] + "shin",
 		bone: side + "_leg_knee",
-		capsule: [4.5, 10], // knee to mid-shin - long garments would want more
+		group: side,
+		capsule: [4.5, 10], // knee to mid-shin (calves takes it from there)
 		sphereGeometry: 4.5,
 		position: [i ? -0.5 : 0.5, -6, -0.5]
+	})),
+	calves: ["left", "right"].map((side, i) => ({ // lower legs: mesh ~2.4-2.7 in radius, mid-shin to ankle
+		name: side[0] + "calf",
+		bone: side + "_leg_knee",
+		group: side,
+		capsule: [3.4, 8], // 14.8 long: overlapping the shins, down to the ankle (~25.6 below the knee)
+		sphereGeometry: 3.4,
+		// the shin angles out ~0.074 rad and back ~0.078 (to the ankle at +-1.9, -25.5, -2)
+		rotation: [0.078, 0, i ? -0.074 : 0.074],
+		position: [i ? -1.8 : 1.8, -18.9, -0.9]
 	})),
 	head: [{ // skull (head.js): chin (~3 below the head bone) to crown (~15.4 above), ~15.6 wide, 16.6 deep (nose included)
 		name: "head",
@@ -647,7 +660,87 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 };
 
 // every ammoized body's colliders (see Body._ammoize()) - garments needn't list these
-zero.base.clothes.defaultColliders = ["torso", "pelvis", "thighs", "shins", "head", "shoulders", "upperarms", "forearms", "hands"];
+zero.base.clothes.defaultColliders = ["torso", "pelvis", "thighs", "shins", "calves", "head", "shoulders", "upperarms", "forearms", "hands"];
+
+// pants: a seat - a short tube pinned to the waistband, like the skirt's top - over two leg
+// tubes, each pinned to a ring on its hip bone, so it swings with the thigh. bullet can't join
+// soft bodies, so the legs are separate cloths, each minding only its own leg's colliders (the
+// thighs' overlap, leaving no room for cloth between them) - the seat's hem covers the legs'
+// tops. long legs are also pinned at the knee (see ammo.pin()), so the leg follows the thigh -
+// hanging from the hip alone, a raised thigh (walking, sitting) went right through it.
+// opts: legHeight (from the ring, ~4 below the hip joint: 16 is mid-thigh, 48 the ankle),
+// legFlare (see ammo._.tube), calfRow (a row pinned to the shin - for a snug calf, which the
+// shin pushed through when the knee bent), seatHeight, seatFlare, and skirt ({ height, flare }: an outer
+// skirt over it all - a skort). (not collideCloth: cloth that starts out overlapping other
+// cloth - as these do - gets flung apart on the first step)
+zero.base.clothes.pants = function(opts) {
+	const invisible = { transparent: true, opacity: 0 },
+		legHeight = Math.round(opts.legHeight / 4) * 4, // whole rows (height / segLen must be whole)
+		kneeRow = opts.kneeRow || 6, // ~24 below the ring - the knee is ~22.3 below it
+		cloth = (name, o) => Object.assign({ thing: "Cloth", name: name, tube: true, segLen: 4,
+			margin: 0.7, pinned: true, anchorPoints: "full" }, o),
+		parts = [{
+			name: "waistband",
+			torusGeometry: [11.46, 0.8, 8, 32], // the seat's radius: segLen * (numSegsZ + 1) / 2pi
+			rotation: [P2, 0, 0]
+		// the seat: short and flared, so raised thighs (sitting) come up under its front - at 13.5
+		// tall and 1.4, they pushed through it. its hem drapes in to ~15, just over the legs' tops
+		}, cloth("seat", { width: 67.5, segLen: 4.5, height: opts.seatHeight || 9, flare: opts.seatFlare || 1.7 })];
+	["left", "right"].forEach((side, i) => {
+		parts.push({ // the leg's frame: on the thigh's axis (see colliders.thighs), just below the joint
+			name: side[0] + "hip",
+			bone: side + "_leg_hip",
+			boxGeometry: [2, 2, 2],
+			position: [i ? 1 : -1, -4, -1.5],
+			material: invisible
+		});
+		legHeight > kneeRow * 4 && parts.push({ // the knee pin's frame: on the THIGH bone, at the knee -
+			// so hip to knee is a sleeve that moves with the thigh. (on the knee bone, it turned
+			// with the shin: sitting twisted the leg across the raised thigh)
+			name: side[0] + "knee",
+			bone: side + "_leg_hip",
+			boxGeometry: [2, 2, 2],
+			position: [i ? 1 : -1, -4 - kneeRow * 4, -1.5],
+			material: invisible
+		});
+		opts.calfRow && parts.push({ // a snug calf's pin frame: on the shin bone, so it follows the shin
+			name: side[0] + "calf",
+			bone: side + "_leg_knee",
+			boxGeometry: [2, 2, 2],
+			position: [0, 22.3 - 4 * opts.calfRow, 0], // the knee's ~22.3 below the leg's ring
+			material: invisible
+		});
+		parts.push(cloth(side[0] + "leg", { // radius ~9.5: clear of the thigh collider (6.5) + margin
+			frame: side[0] + "hip",
+			// the thighs' colliders overlap (no room for cloth between them), and the pelvis's
+			// dips between the legs, under the seat - so each leg only minds its own leg's
+			ignore: [i ? "left" : "right", "pelvis"],
+			extraPins: legHeight > kneeRow * 4 ? [{ row: kneeRow, frame: side[0] + "knee" }].concat(opts.calfRow
+				? [{ row: opts.calfRow, frame: side[0] + "calf" }] : []) : undefined,
+			width: 56,
+			height: legHeight,
+			flare: opts.legFlare
+		}));
+	});
+	opts.skirt && parts.push(cloth("skirt", Object.assign({ width: 67.5, segLen: 4.5 }, opts.skirt)));
+	return {
+		boxGeometry: [2, 2, 2], // the (invisible) anchor frame, inside the waistband (as the skirt's)
+		position: [0, 6, -4.5],
+		material: invisible,
+		onlyTex: parts.filter(p => p.thing == "Cloth").map(p => p.name),
+		parts: parts
+	};
+};
+
+Object.assign(zero.base.clothes.pelvis, {
+	shorts: zero.base.clothes.pants({ legHeight: 16 }),
+	skort: zero.base.clothes.pants({ legHeight: 12, skirt: { height: 22.5, flare: 1.8 } }),
+	jenkos: zero.base.clothes.pants({ legHeight: 48, legFlare: [1, 1.6, 2, 2.2, 2.4] }), // very wide legs
+	// fitted (but clear of the thigh collider, which reaches ~4 below the knee) to just below the
+	// knee, snug at the calf, then flared. (at 0.72 by the knee, the swinging thigh poked through)
+	// (calfRow: the snug calf follows the shin - see pants())
+	bellbottoms: zero.base.clothes.pants({ legHeight: 48, calfRow: 10, legFlare: [1, 1, 0.97, 0.93, 0.9, 0.78, 0.8, 1.3, 1.9] })
+});
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
 	var isheld = kind == "held";

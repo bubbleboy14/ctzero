@@ -45,6 +45,15 @@ zero.core.ammo = {
 		FLAGS: {
 			CF_KINEMATIC_OBJECT: 2
 		},
+		// collision filter groups for colliders (a collider preset's group - see kinematic()),
+		// so a cloth can pass through some (its opts.ignore - see softBody()): eg a pant leg
+		// ignores the other leg's colliders (the thighs' overlap - there's no room between
+		// them for cloth) and the pelvis's (which the seat covers). bullet's own: 1 default, 2 static
+		groups: {
+			left: 64,
+			right: 128,
+			pelvis: 256
+		},
 		defQuat: {
 			x: 0, y: 0, z: 0, w: 1
 		},
@@ -72,7 +81,7 @@ zero.core.ammo = {
 			// BoxGeometry (default)
 			return new shaper(ammo.vector(s.x / 2, s.y / 2, s.z / 2));
 		},
-		rigid: function(thring, s, mass, friction) {
+		rigid: function(thring, s, mass, friction, group) { // group: a collider's (see kinematic())
 			const ammo = zero.core.ammo, _ = ammo._,
 				transform = ammo.transform(),
 				localInertia = ammo.vector(0, 0, 0),
@@ -85,7 +94,14 @@ zero.core.ammo = {
 				rbInfo.m_friction = friction;
 			const body = new Ammo.btRigidBody(rbInfo);
 			mass && body.setActivationState(_.STATE.DISABLE_DEACTIVATION);
-			_.physicsWorld.addRigidBody(body);
+			// just its own bit (see _.groups), colliding only with the default group (1: cloth,
+			// dynamic rigids). NOT also the static bit: bullet pairs things when any group bit
+			// meets the other's mask, so a cloth ignoring a group (masking out its bit) still
+			// met it through the static bit - the pant legs' ignores did nothing
+			if (group)
+				_.physicsWorld.addRigidBody(body, _.groups[group], 1);
+			else
+				_.physicsWorld.addRigidBody(body);
 			return body;
 		},
 		patch: function(cloth, anchor) {
@@ -338,8 +354,10 @@ zero.core.ammo = {
 	aimPins: function(s) {
 		const pz = s.userData.pins;
 		if (!pz) return;
-		const m = s.userData.frame.matrixWorld, jump = s.userData.leapt; // (leap() updated the matrix)
-		for (const p of pz) {
+		const jump = s.userData.leapt; // (leap() updated the frame's matrix)
+		let p, m;
+		for (p of pz) {
+			m = p.frame.matrixWorld; // (an extra pin's frame - see pin() - is updated by aimKinematic())
 			p.from.copy(jump ? p.local : p.to); // teleported? no sweeping across the gap
 			jump && p.from.applyMatrix4(m);
 			p.to.copy(p.local).applyMatrix4(m);
@@ -532,32 +550,33 @@ zero.core.ammo = {
 	// through. but that give is load-bearing elsewhere: colliders with mass keep cloth from being shoved through the legs
 	// on a walk, and the skirt's waistband has to give way to the thigh tops (firm, a walk
 	// pokes ~2x the nodes into the legs) - hence opt-in
-	kinematic: function(thring, friction, massless) { // adapts thring
+	kinematic: function(thring, friction, massless, group) { // adapts thring
 		const _ = zero.core.ammo._;
 		thring.getWorldPosition(_.positioner);
 		thring.getWorldQuaternion(_.quatter);
 
-		const body = _.rigid(thring, null, massless ? 0 : 1, friction);
+		const body = _.rigid(thring, null, massless ? 0 : 1, friction, group);
 
 		body.setCollisionFlags(_.FLAGS.CF_KINEMATIC_OBJECT);
 		massless && body.setActivationState(_.STATE.DISABLE_DEACTIVATION); // (_.rigid() only does so with mass)
 		thring.userData.physicsBody = body;
 		_.kinematics.push(thring);
 	},
-	kineBody: function(thring, friction, massless) {
+	kineBody: function(thring, friction, massless, group) {
 		thring.userData.resetter = function() {
-			thring.userData.physicsBody || zero.core.ammo.kinematic(thring, friction, massless);
+			thring.userData.physicsBody || zero.core.ammo.kinematic(thring, friction, massless, group);
 		};
 		thring.userData.resetter();
 		return thring.userData.physicsBody;
 	},
 	// opts.capsule: [radius, straight height] for a capsule shape. opts.firm: massless (see
-	// kinematic()) - for a collider cloth rests its weight on (eg the head under a veil)
+	// kinematic()) - for a collider cloth rests its weight on (eg the head under a veil).
+	// opts.group: a collision group (see _.groups), that cloth can ignore
 	kbody: function(thing) {
 		const ammo = zero.core.ammo, oz = thing.opts;
 		if (oz.capsule)
 			thing.thring.userData.capsule = oz.capsule;
-		ammo.onReady(() => thing.removed || ammo.kineBody(thing.thring, oz.friction, oz.firm));
+		ammo.onReady(() => thing.removed || ammo.kineBody(thing.thring, oz.friction, oz.firm, oz.group));
 	},
 	hinge: function(r1, r2, p1, p2, axis) {
 		const ammo = zero.core.ammo;
@@ -622,14 +641,24 @@ zero.core.ammo = {
 	// soft constraints, solved along with everything else: a cloak's anchored collar got
 	// dragged 5-15 off its frame by the arms swinging into the cloak, or just by a spin flaring
 	// it out - and more solver iterations didn't help. pins don't give at all
+	// opts.extraPins: [{ row, frame }] - more rows pinned, each to its own frame (a garment part
+	// name, eg on another bone): a long pant leg pinned at the knee too follows the thigh (as a
+	// leg filling it would), where one hanging from the hip let a raised thigh through its wall
 	pin: function(cloth, frame, anx) {
-		const ud = cloth.thring.userData, sb = ud.physicsBody, nodes = sb.get_m_nodes(),
-			inv = new THREE.Matrix4().getInverse(frame.matrixWorld);
-		ud.pins = anx.map(i => {
-			const x = nodes.at(i).get_m_x(), w = new THREE.Vector3(x.x(), x.y(), x.z());
-			sb.setMass(i, 0);
-			return { i: i, local: w.clone().applyMatrix4(inv), from: w.clone(), to: w };
-		});
+		const ammo = zero.core.ammo, ud = cloth.thring.userData, sb = ud.physicsBody,
+			nodes = sb.get_m_nodes(), coz = cloth.opts, row = coz.numSegsZ + 1, pz = ud.pins = [],
+			add = (i, f) => {
+				const x = nodes.at(i).get_m_x(), w = new THREE.Vector3(x.x(), x.y(), x.z());
+				sb.setMass(i, 0);
+				pz.push({ i: i, frame: f, local: w.clone().applyMatrix4(new THREE.Matrix4().getInverse(f.matrixWorld)), from: w.clone(), to: w });
+			};
+		anx.forEach(i => add(i, frame));
+		for (const ep of (coz.extraPins || [])) {
+			const f = coz.garment[ep.frame].thring;
+			ammo.kineBody(f, coz.anchorFriction, true); // a kinematic, so aimKinematic() keeps its matrixWorld fresh
+			for (let c = 0; c < row; c++)
+				add(ep.row * row + c, f);
+		}
 	},
 	softBody: function(cloth, anchor, anchorPoints, afriction) {
 		const ammo = zero.core.ammo, _ = ammo._, consts = _.consts, coz = cloth.opts,
@@ -644,6 +673,10 @@ zero.core.ammo = {
 		sbcfg.set_piterations(10);
 
 		consts.damping && sbcfg.set_kDP(consts.damping);
+		// opts.collideCloth: collide with other cloth (bullet's VF_SS: this one's nodes vs the
+		// other's faces) - eg a pair of shorts' legs, against each other and the seat over
+		// them. off by default (bullet's default is SDF_RS - just rigids/colliders)
+		coz.collideCloth && sbcfg.set_collisions(sbcfg.get_collisions() | 0x0010);
 
 		softBody.setTotalMass(0.9, false);
 		if (udata.gforce) {
@@ -654,7 +687,8 @@ zero.core.ammo = {
 			udata.gforce = ammo.vector(0, 0.9 / softBody.get_m_nodes().size()
 				* consts.gravityConstant * (coz.gravity - 1), 0);
 		Ammo.castObject(softBody, Ammo.btCollisionObject).getCollisionShape().setMargin(m * 3);
-		_.physicsWorld.addSoftBody(softBody, 1, -1);
+		// opts.ignore: collider groups (see _.groups) this cloth passes through
+		_.physicsWorld.addSoftBody(softBody, 1, (coz.ignore || []).reduce((m, g) => m & ~_.groups[g], -1));
 		udata.physicsBody = softBody;
 		udata.resetter = cloth.resetter;
 		if (anchor && !Array.isArray(anchor)) { // for leap() and settle()
