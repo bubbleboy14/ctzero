@@ -50,15 +50,15 @@ zero.base.clothes = {
 		// bone), down to the hips, flaring to clear the pelvis collider (10.5 + margin), plus
 		// two (rigid) straps over the shoulders. the arms hang right against the torso (their
 		// colliders overlap the torso's - no room for cloth between), so it ignores them: up
-		// top, the arm just covers the pinafore's side, as an armhole would show it
-		pinafore: {
+		// top, the arm just covers the robodress's side, as an armhole would show it
+		robodress: {
 			boxGeometry: [2, 2, 2], // the (invisible) anchor frame, at the ring's center
 			position: [0, 11.5, 0], // ribs-local: armpit height
 			material: {
 				transparent: true,
 				opacity: 0
 			},
-			onlyTex: ["pinafore", "lstrap", "rstrap"],
+			onlyTex: ["robodress", "lstrap", "rstrap"],
 			parts: ["left", "right"].map((side, i) => ({
 				// a half torus from the chest, over the shoulder, to the back, ending at the ring.
 				// rotated so its arc runs front to back (local x -> world -z) with its axis across
@@ -69,11 +69,11 @@ zero.base.clothes = {
 				rotation: [0, P2, 0],
 				scale: [1, 1.5, 2.5],
 				// centered over the shoulder, a little back (the upper back bulges more than the
-				// chest): its centerline clears the body by ~0.6-1.7, ending inside the pinafore's top
+				// chest): its centerline clears the body by ~0.6-1.7, ending inside the robodress's top
 				position: [i ? -6.9 : 6.9, -8.1, -3.2]
 			})).concat([{
 				thing: "Cloth",
-				name: "pinafore",
+				name: "robodress",
 				tube: true,
 				width: 64, // radius ~10.8: clear of the torso collider (7.5) + margin
 				height: 32, // to the hips
@@ -675,7 +675,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	upperarms: ["left", "right"].map((side, i) => ({ // mesh ~4 in radius (~5.9 at the deltoid), 17 long
 		name: side[0] + "upperarm",
 		bone: side + "_arm_shoulder",
-		group: "arms", // (a sleeveless top ignores them - see ribs.pinafore)
+		group: "arms", // (a sleeveless top ignores them - see top())
 		capsule: [4.5, 11], // 20 long overall: from the shoulder joint nearly to the elbow
 		sphereGeometry: 4.5,
 		// the arm angles out ~0.25 rad as it goes down (to the elbow at +-4.3, -16.6), so the
@@ -795,16 +795,19 @@ Object.assign(zero.base.clothes.pelvis, {
 // shoulder collider to the seam on top. it ignores the head collider: its roomy dome reaches down
 // past the neck, leaving no room for a strap between it and the shoulders' inside x ~9 - the
 // straps' tops are pinned to the clavicles anyway (and stay below the chin). the arms hang right
-// against the torso (no room there either), so it ignores them, like the pinafore.
+// against the torso (no room there either), so it ignores them, like the robodress.
 // opts: cols (per panel, even), radius (the band's, at armpit height), flare (see ammo._.tube), hem
-// (rows below the armpits), step (row height), strap ([outer, inner] columns, counted from the
+// (rows below the armpits), step (row height), hemStep (the rows' below the armpits - default
+// step), strap ([outer, inner] columns, counted from the
 // side seam - default [cols / 8, cols / 4]), strapX ([inner, outer] x of the strap over the
 // shoulder), strapRoom (its clearance over the shoulder collider, beyond its margin), neck
 // ([front, back] rows above the armpits - each a number (flat), or a profile: from the middle
-// column out to the strap, eg [1, 1, 2, 4] scoops), margin, ignore (collider groups)
+// column out to the strap, eg [1, 1, 2, 4] scoops), belt (a row below the armpits pinned all
+// around to the pelvis bone - eg at the waist), margin, ignore (collider groups)
 zero.base.clothes.top = function(opts) {
 	opts = Object.assign({ cols: 8, radius: 10.8, flare: [1, 1, 1, 1.05, 1.15, 1.25], hem: 8, step: 4,
 		neck: [1, 1], strapX: [8, 10.6], strapRoom: 0.2, margin: 0.5, ignore: ["arms", "head"] }, opts);
+	opts.hemStep = opts.hemStep || opts.step;
 	const N = opts.cols, R = opts.radius, Y = 11.5, // armpit height
 		so = opts.strap ? opts.strap[0] : N / 8, si = opts.strap ? opts.strap[1] : N / 4, // strap columns
 		cm = opts.margin * 3, // the cloth's collision margin (see ammo.softBody())
@@ -876,7 +879,7 @@ zero.base.clothes.top = function(opts) {
 							at.push(...poly(p.pts, j * (p.neck ? opts.step : p.L / U)));
 					} else { // the band
 						const t = (r - U) / opts.hem, a = th(c), rr = R * flareAt(t);
-						at.push(rr * Math.sin(a), Y - opts.step * (r - U), rr * Math.cos(a));
+						at.push(rr * Math.sin(a), Y - opts.hemStep * (r - U), rr * Math.cos(a));
 					}
 				}
 			for (let r = 0; r < U; r++) // cells above the armpits, where both their columns reach
@@ -898,7 +901,12 @@ zero.base.clothes.top = function(opts) {
 			bone: side + "_arm_clavicle",
 			boxGeometry: [1, 1, 1],
 			material: { transparent: true, opacity: 0 }
-		})).concat([{
+		})).concat(opts.belt ? [{ // the belt's pins' frame
+			name: "belt",
+			bone: "pelvis",
+			boxGeometry: [1, 1, 1],
+			material: { transparent: true, opacity: 0 }
+		}] : []).concat([{
 			thing: "Cloth",
 			name: "top",
 			panels: [front, back],
@@ -916,7 +924,10 @@ zero.base.clothes.top = function(opts) {
 				// the pelvis and torso colliders for good (pinning a few points there didn't do it)
 				{ panel: "front", nodes: [...Array(N + 1).keys()].map(c => [c, U]) },
 				{ panel: "back", nodes: [...Array(N - 1).keys()].map(c => [c + 1, U]) } // (sides: done)
-			],
+			].concat(opts.belt ? [
+				{ panel: "front", nodes: [...Array(N + 1).keys()].map(c => [c, U + opts.belt]), frame: "belt" },
+				{ panel: "back", nodes: [...Array(N - 1).keys()].map(c => [c + 1, U + opts.belt]), frame: "belt" }
+			] : []),
 			margin: opts.margin,
 			ignore: opts.ignore,
 			pinned: true
@@ -927,7 +938,12 @@ zero.base.clothes.top = function(opts) {
 Object.assign(zero.base.clothes.ribs, {
 	jumper: zero.base.clothes.top({}),
 	// finer (16 columns, 3 tall), for wider straps (2 cells) and a scooped neckline
-	jersey: zero.base.clothes.top({ cols: 16, step: 3, hem: 11, strapX: [7.5, 12], neck: [[1, 1, 2, 4], [2, 2, 3, 4]] })
+	jersey: zero.base.clothes.top({ cols: 16, step: 3, hem: 11, strapX: [7.5, 12], neck: [[1, 1, 2, 4], [2, 2, 3, 4]] }),
+	// long (to mid-thigh) and A-line, like a skirt below the hips - room for the legs to swing (and
+	// sit) under it, with margin 0.7 (as the skirt's: at 0.5, sitting pushed ~50 faces into the
+	// thighs) - plus wide straps (3 cells: shoulders, more than straps) and a higher, rounder neck
+	pinafore: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 4, hem: 12, strap: [2, 5], strapX: [7.5, 12.5],
+		neck: [[2, 3, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.25, 1.38, 1.52, 1.64, 1.75], margin: 0.7 })
 });
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
