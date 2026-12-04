@@ -603,6 +603,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 	torso: [{ // chest to belly: ~17 wide, 13 deep, 21 tall
 		name: "torso",
 		bone: "ribs",
+		group: "torso", // (sleeves ignore it - see top())
 		capsule: [7.5, 6], // 21 tall overall
 		sphereGeometry: 7.5, // (invisible - the capsule is what collides)
 		position: [0, 5, 0.6]
@@ -803,7 +804,8 @@ Object.assign(zero.base.clothes.pelvis, {
 // shoulder), strapRoom (its clearance over the shoulder collider, beyond its margin), neck
 // ([front, back] rows above the armpits - each a number (flat), or a profile: from the middle
 // column out to the strap, eg [1, 1, 2, 4] scoops), belt (a row below the armpits pinned all
-// around to the pelvis bone - eg at the waist), margin, ignore (collider groups)
+// around to the pelvis bone - eg at the waist), sleeves ({ top, rows, profile } - see sleeve()),
+// margin, ignore (collider groups)
 zero.base.clothes.top = function(opts) {
 	opts = Object.assign({ cols: 8, radius: 10.8, flare: [1, 1, 1, 1.05, 1.15, 1.25], hem: 8, step: 4,
 		neck: [1, 1], strapX: [8, 10.6], strapRoom: 0.2, margin: 0.5, ignore: ["arms", "head"] }, opts);
@@ -886,16 +888,157 @@ zero.base.clothes.top = function(opts) {
 				for (let c = 0; c < N; c++)
 					if (heights[c] < U - r || heights[c + 1] < U - r)
 						cut.push([c, r, c + 1, r + 1]);
-			return { name: name, cols: N, rows: rows, at: at, cut: cut, U: U }; // (each: the whole texture)
+			return { name: name, cols: N, rows: rows, at: at, cut: cut, U: U, heights: heights }; // (each: the whole texture)
 		},
 		front = panel("front"), back = panel("back", true), U = front.U, rows = front.rows,
-		run = (c0, c1) => [...Array(c1 - c0 + 1).keys()].map(k => [c0 + k, 0]);
+		fr = opts.frills && { // ruffles: around the neckline (see neckFrill()) and past the cuffs (see sleeve())
+			neck: opts.frills.neck !== false && Object.assign({ width: 4, rows: 2, droop: 0.7, wave: 0.8, lift: 0.5 }, opts.frills.neck),
+			cuff: opts.frills.cuff !== false && Object.assign({ length: 4, rows: 2, flare: 3, wave: 0.8 }, opts.frills.cuff)
+		},
+		pt = (p, c, r) => p.at.slice((r * (N + 1) + c) * 3, (r * (N + 1) + c) * 3 + 3),
+		run = (c0, c1) => [...Array(c1 - c0 + 1).keys()].map(k => [c0 + k, 0]),
+		sl = opts.sleeves && Object.assign({ top: 6, rows: 6, elbow: false, blouse: 3, ignore: ["torso", "pelvis", "head"],
+			profile: [[0, 7, 8, 7.5], [17, 7, 9, 8], [26, 6.5, 10, 8.5], [29, 6.5, 9, 7.5], [31, 5, 5, 5]] }, opts.sleeves),
+		// a sleeve (side: 1 left, -1 right): its own cloth, so it can mind the arm's colliders and
+		// ignore the body's (sl.ignore) - the top's are the other way around (the arm hangs against
+		// the body: no room for cloth between them). bullet can't sew two soft bodies together, so
+		// it starts at the armhole - the loop from the side seam at armpit height along that row to
+		// the strap's outer column, up it, over the shoulder seam, and back down the other panel -
+		// with both edges pinned there, the same (see pins). it runs down the arm (as it hangs - the default body's: ribs-
+		// local, see colliders) from there to the wrist: its columns go around it (the underarm is
+		// column 0, and the last), its rows down it - the first sl.top from the armhole to the
+		// elbow (the inner ones short, the outer ones over the shoulder long), then sl.rows to the
+		// wrist. sl.profile: its cross section down the arm - [s (distance from the shoulder joint
+		// - the elbow's ~17.2, the wrist ~31), inner, outer, front/back] - from the arm's axis: clear
+		// of its colliders (+ the margin, ~2.1): the upper arm's 4.5, the forearm's 3.9. pinned at
+		// the cuff (on the forearm) and, if sl.elbow, all around the elbow row (on the upper arm)
+		sleeve = side => {
+			const p0 = side > 0 ? front : back, p1 = side > 0 ? back : front, // (so the faces face out)
+				spt = (p, c, r) => src.push([p.name, c, r]) && pt(p, c, r),
+				loop = [], src = [], v = (a, b, k) => a.map((x, i) => x + b[i] * k),
+				dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+				unit = a => v([0, 0, 0], a, 1 / Math.sqrt(dot(a, a))),
+				cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+				sh = [9.1 * side, 19.6, -1.6], el = [13.4 * side, 3, -1.7], wr = [18.4 * side, -9.7, 0.4], // joints
+				d1 = unit(v(el, sh, -1)), d2 = unit(v(wr, el, -1)), sE = Math.hypot(...v(el, sh, -1)),
+				sW = sE + Math.hypot(...v(wr, el, -1)),
+				prof = s => { // [inner, outer, front/back] at s
+					const P = sl.profile;
+					let i = 1;
+					while (i < P.length - 1 && P[i][0] < s) i++;
+					const t = Math.max(0, Math.min(1, (s - P[i - 1][0]) / (P[i][0] - P[i - 1][0])));
+					return [1, 2, 3].map(j => P[i - 1][j] + (P[i][j] - P[i - 1][j]) * t);
+				},
+				ring = (phi, s, ps, grow) => { // the point at angle phi (0: outward, + side: front) around the arm at s (its profile's at ps, + grow)
+					const t = Math.max(0, Math.min(1, (s - sE + 3) / 6)), d = unit(v(d1, v(d2, d1, -1), t)),
+						x = [side, 0, 0], o = unit(v(x, d, -dot(x, d))), f = v([0, 0, 0], cross(d, o), side),
+						a = s < sE ? v(sh, d1, s) : v(el, d2, s - sE), pr = prof(ps == undefined ? s : ps).map(x => x + (grow || 0)), c = Math.cos(phi);
+					return v(v(a, o, c * (c > 0 ? pr[1] : pr[0])), f, Math.sin(phi) * pr[2]);
+				};
+			for (let c = N; c >= N - so; c--) loop.push(spt(p0, c, U));
+			for (let r = U - 1; r >= 0; r--) loop.push(spt(p0, N - so, r));
+			for (let r = 1; r <= U; r++) loop.push(spt(p1, so, r));
+			for (let c = so - 1; c >= 0; c--) loop.push(spt(p1, c, U));
+			const M = loop.length - 1, H = M / 2, len = [0], at = [];
+			for (let k = 1; k <= M; k++)
+				len.push(len[k - 1] + Math.hypot(...v(loop[k], loop[k - 1], -1)));
+			const phis = loop.map((q, k) => k <= H ? side * Math.PI * (1 - len[k] / len[H])
+					: -side * Math.PI * (len[k] - len[H]) / (len[M] - len[H])),
+				s0 = loop.map(q => dot(v(q, sh, -1), d1)),
+				res = loop.map((q, k) => v(q, ring(phis[k], s0[k]), -1)); // the armhole, off the ring
+			for (let r = 0; r <= sl.top + sl.rows; r++)
+				for (let k = 0; k <= M; k++) {
+					const t = Math.min(1, r / sl.top), u = (r - sl.top) / sl.rows, last = r == sl.top + sl.rows,
+						s = r <= sl.top ? s0[k] + (sE - s0[k]) * t : sE + (sW - sE) * u;
+					// (below the elbow, but for the cuff: stretched out by sl.blouse - slack, hanging over the cuff)
+					at.push(...v(ring(phis[k], r > sl.top && !last ? s + sl.blouse * u * sl.rows / (sl.rows - 1) : s, s), res[k], (1 - t) * (1 - t)));
+				}
+			const cf = fr && fr.cuff;
+			for (let j = 1; cf && j <= cf.rows; j++) // the cuff's frill: down over the hand, flaring, fluted
+				for (let k = 0; k <= M; k++)
+					at.push(...ring(phis[k], sW + cf.length * j / cf.rows, sW, (cf.flare + (k % 2 ? cf.wave : -cf.wave)) * j / cf.rows));
+			return { name: (side > 0 ? "l" : "r") + "sleeve", cols: M, rows: sl.top + sl.rows + (cf ? cf.rows : 0), at: at, src: src };
+		},
+		// the armhole's pins: the strap's half nearer the shoulder seam to the clavicle, the rest
+		// (armpit height) to the frame. (q: [panel, c, r], s: the side's letter)
+		armPin = (q, s) => q[2] < U / 2 ? s + "pin" : undefined,
+		sleeves = sl ? [sleeve(1), sleeve(-1)] : [],
+		// a point on the neckline's pins' frame: the straps' upper halves to the clavicles, the rest to
+		// the frame (see armPin()) - front columns run right to left, back ones left to right
+		neckPin = (p, c, r) => (c == si || c == N - si) && r < U / 2
+			? ((c == si) == (p == front) ? "r" : "l") + "pin" : undefined,
+		// a panel's neckline: [c, r]s, from its strap's inner column at the right shoulder seam (front:
+		// right, back: left), down it, along the top of the neckline's columns, up the other strap
+		neckline = p => {
+			const h = p.heights, out = [[si, 0]];
+			let r = 0;
+			for (let c = si; c < N - si; c++) {
+				const R = U - Math.min(h[c], h[c + 1]); // the top of the cells between c and c + 1
+				while (r != R)
+					out.push([c, r += Math.sign(R - r)]);
+				out.push([c + 1, r]);
+			}
+			while (r > 0)
+				out.push([N - si, --r]);
+			return out;
+		},
+		// the neck's frill: its own cloth (so it can ride a little farther out than the top - its
+		// margin + nf.lift - and not sink into it: cloths don't collide), around the neckline - the
+		// front's, then the back's - which it's pinned along, as is the top's (see neckPin())
+		neckFrill = nf => {
+			const pts = neckline(front).map(q => [front, ...q]).concat(neckline(back).slice(1).map(q => [back, ...q])),
+				P = pts.map(q => pt(...q)), M = pts.length - 1, at = [],
+				unit = a => a.map(x => x / Math.hypot(...a));
+			for (let j = 0; j <= nf.rows; j++)
+				for (let k = 0; k <= M; k++) {
+					const q = P[k], tn = unit(P[Math.min(M, k + 1)].map((x, i) => x - P[Math.max(0, k - 1)][i])),
+						out = unit([q[0], 0, q[2] + 1]), // (out from the neck)
+						d = unit([out[0] * Math.cos(nf.droop), -Math.sin(nf.droop), out[2] * Math.cos(nf.droop)]),
+						n = unit([tn[1] * d[2] - tn[2] * d[1], tn[2] * d[0] - tn[0] * d[2], tn[0] * d[1] - tn[1] * d[0]]),
+						w = (k % 2 ? 1 : -1) * nf.wave * j / nf.rows, l = nf.width * j / nf.rows;
+					at.push(...q.map((x, i) => x + d[i] * l + n[i] * w));
+				}
+			return { panel: { name: "frill", cols: M, rows: nf.rows, at: at }, pts: pts };
+		},
+		nf = fr && fr.neck && neckFrill(fr.neck),
+		// the top's neckline pins (the strap tops, and the armpit row: already)
+		neckPins = nf ? nf.pts.filter(q => q[2] > 0 && q[2] < U) : [],
+		byFrame = (list, f) => { // [{ panel, nodes, frame }]s, grouping list's [panel name, [c, r], frame]s
+			const g = {};
+			list.forEach(q => {
+				const key = q[0] + "|" + q[2];
+				(g[key] = g[key] || { panel: q[0], nodes: [], frame: q[2] }).nodes.push(q[1]);
+			});
+			return Object.values(g);
+		};
 	delete front.U;
 	delete back.U;
+	delete front.heights;
+	delete back.heights;
+	const sleeveCloths = sleeves.map(p => {
+		const src = p.src, s = p.name[0], pins = {};
+		delete p.src;
+		src.forEach((q, k) => {
+			const f = armPin(q, s);
+			(pins[f] = pins[f] || []).push([k, 0]);
+		});
+		return {
+			thing: "Cloth",
+			name: p.name,
+			panels: [p],
+			seams: [[[p.name, [0, 0], [0, p.rows]], [p.name, [p.cols, 0], [p.cols, p.rows]]]], // up the underarm
+			pins: Object.keys(pins).map(f => ({ panel: p.name, nodes: pins[f], frame: f == "undefined" ? undefined : f }))
+				.concat(sl.elbow ? [{ panel: p.name, nodes: [...Array(p.cols).keys()].map(c => [c, sl.top]), frame: s + "elbow" }] : [])
+				.concat([{ panel: p.name, nodes: [...Array(p.cols).keys()].map(c => [c, sl.top + sl.rows]), frame: s + "cuff" }]),
+			margin: opts.margin,
+			ignore: sl.ignore,
+			pinned: true
+		};
+	});
 	return {
 		boxGeometry: [2, 2, 2], // the (invisible) frame, at the ribs bone (the panels are laid out around it)
 		material: { transparent: true, opacity: 0 },
-		onlyTex: ["top"],
+		onlyTex: ["top"].concat(sleeves.map(p => p.name), nf ? ["frill"] : []),
 		parts: ["left", "right"].map(side => ({ // the shoulder seams' pins' frames
 			name: side[0] + "pin",
 			bone: side + "_arm_clavicle",
@@ -906,7 +1049,19 @@ zero.base.clothes.top = function(opts) {
 			bone: "pelvis",
 			boxGeometry: [1, 1, 1],
 			material: { transparent: true, opacity: 0 }
-		}] : []).concat([{
+		}] : []).concat(sl ? [].concat(...["left", "right"].map((side, i) => [{ // the sleeves' pins' frames
+			name: side[0] + "elbow", // on the upper arm, at the elbow
+			bone: side + "_arm_shoulder",
+			boxGeometry: [1, 1, 1],
+			position: [i ? -4.3 : 4.3, -16.6, -0.1],
+			material: { transparent: true, opacity: 0 }
+		}, {
+			name: side[0] + "cuff", // on the forearm, at the wrist
+			bone: side + "_arm_elbow",
+			boxGeometry: [1, 1, 1],
+			position: [i ? -5 : 5, -12.7, 2.1],
+			material: { transparent: true, opacity: 0 }
+		}])) : []).concat([{
 			thing: "Cloth",
 			name: "top",
 			panels: [front, back],
@@ -927,11 +1082,27 @@ zero.base.clothes.top = function(opts) {
 			].concat(opts.belt ? [
 				{ panel: "front", nodes: [...Array(N + 1).keys()].map(c => [c, U + opts.belt]), frame: "belt" },
 				{ panel: "back", nodes: [...Array(N - 1).keys()].map(c => [c + 1, U + opts.belt]), frame: "belt" }
-			] : []),
+			] : []).concat(sl ? [].concat(...[["l", N - so, so], ["r", so, N - so]].map(([s, fc, bc]) => // with sleeves:
+				// the armholes' straps, all the way up, where the sleeves are pinned (see sleeve()) - so
+				// their edges stay together
+				[[s + "pin", 1, Math.ceil(U / 2)], [undefined, Math.ceil(U / 2), U]].map(([f, r0, r1]) => ({
+					panel: "front", nodes: [...Array(r1 - r0).keys()].map(r => [fc, r0 + r]), frame: f
+				})).concat([[s + "pin", 1, Math.ceil(U / 2)], [undefined, Math.ceil(U / 2), U]].map(([f, r0, r1]) => ({
+					panel: "back", nodes: [...Array(r1 - r0).keys()].map(r => [bc, r0 + r]), frame: f
+				}))))) : []).concat(byFrame(neckPins.map(q => [q[0].name, [q[1], q[2]], neckPin(...q)]))),
 			margin: opts.margin,
 			ignore: opts.ignore,
 			pinned: true
-		}])
+		}]).concat(sleeveCloths, nf ? [{
+			thing: "Cloth",
+			name: "frill",
+			panels: [nf.panel],
+			seams: [[["frill", [0, 0], [0, nf.panel.rows]], ["frill", [nf.panel.cols, 0], [nf.panel.cols, nf.panel.rows]]]], // (closing it)
+			pins: byFrame(nf.pts.slice(0, -1).map((q, k) => ["frill", [k, 0], neckPin(...q)])), // (the last: the first)
+			margin: opts.margin + fr.neck.lift,
+			ignore: opts.ignore,
+			pinned: true
+		}] : [])
 	};
 };
 
@@ -947,7 +1118,13 @@ Object.assign(zero.base.clothes.ribs, {
 	// the pinafore's top, shorter (to just below the hips: 36 below the armpits) and straighter -
 	// just enough flare to clear the pelvis collider (1.35 at the hem, ~14.6)
 	tunic: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 4, hem: 9, strap: [2, 5], strapX: [7.5, 12.5],
-		neck: [[2, 3, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7 })
+		neck: [[2, 3, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7 }),
+	// the tunic with full (bishop) sleeves, gathered at the wrist, and a deep v-neck
+	pirate: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 4, hem: 9, strap: [2, 5], strapX: [7.5, 12.5],
+		neck: [[1, 2, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7, sleeves: {} }),
+	// the pirate, with frills around the neckline and the wrists
+	poet: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 4, hem: 9, strap: [2, 5], strapX: [7.5, 12.5],
+		neck: [[1, 2, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7, sleeves: {}, frills: {} })
 });
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {

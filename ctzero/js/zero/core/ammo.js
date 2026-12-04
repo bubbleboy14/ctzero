@@ -54,7 +54,8 @@ zero.core.ammo = {
 			right: 128,
 			pelvis: 256,
 			arms: 512,
-			head: 1024
+			head: 1024,
+			torso: 2048
 		},
 		defQuat: {
 			x: 0, y: 0, z: 0, w: 1
@@ -212,7 +213,19 @@ zero.core.ammo = {
 				xs.push(v.x, v.y, v.z);
 			}
 			return _.softBodyHelpers.CreateFromTriMesh(_.physicsWorld.getWorldInfo(),
-				xs, m.faces, m.faces.length / 3, false);
+				_.heap("xs", xs, "HEAPF32"), _.heap("faces", m.faces, "HEAP32"), m.faces.length / 3, false);
+		},
+		// arr, copied into a (reused) wasm heap buffer - its pointer, for a binding that takes an
+		// array. (given a js array, the binding copies it into ammo's own scratch buffer, or, past
+		// its size, a malloc()ed one - which the next such call free()s, with a _free() this build
+		// doesn't export: the second panel cloth crashed.) no _free() here either: a buffer that's
+		// outgrown is left behind
+		heap: function(name, arr, view) {
+			const _ = zero.core.ammo._, h = _.heaps = _.heaps || {}, b = h[name];
+			if (!b || b.size < arr.length)
+				h[name] = { ptr: Ammo._malloc(arr.length * 4 * 2), size: arr.length * 2 }; // (room to grow)
+			Ammo[view].set(arr, h[name].ptr / 4);
+			return h[name].ptr;
 		},
 		// geometry vertex -> soft body node. mergeVertices() (Thing's bufferGeometry) renumbers
 		// the plane's vertices in order of first appearance, which interleaves the top two rows,
