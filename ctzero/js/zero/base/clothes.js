@@ -1129,7 +1129,106 @@ Object.assign(zero.base.clothes.ribs, {
 		neck: [[1, 2, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7, sleeves: {} }),
 	// the pirate, with frills around the neckline and the wrists
 	poet: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 4, hem: 9, strap: [2, 5], strapX: [7.5, 12.5],
-		neck: [[1, 2, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7, sleeves: {}, frills: {} })
+		neck: [[1, 2, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7, sleeves: {}, frills: {} }),
+	// to mid-calf (60 below the armpits), with a high round neck and long full sleeves. very full
+	// below the hips (3.6 at the hem, ~39) and margin 1, so a stride (and sitting) mostly lifts it:
+	// to the ankles, or at 2.5 by the hem, or at margin 0.7, the legs got caught in it (walking:
+	// 100+ faces in the thighs)
+	nightgown: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 5, hem: 12, strap: [2, 5], strapX: [7.5, 12.5],
+		neck: [[3, 3, 4], [3, 3, 4]], flare: [1, 1, 1.1, 1.3, 1.6, 1.95, 2.3, 2.65, 3, 3.3, 3.6], margin: 1, sleeves: {} })
+});
+
+// a soft hat (see ammo.panelMesh()): a dome, from a band around the head (pinned all around) up
+// over the skull, then a tail - a tube, tapering to a point (the last row, sewn into one node), and
+// bending back (and to the side) as it goes. one panel, around and up: its columns go around
+// (sewn up at the back), its rows up from the band. head-local (the default head: head.js - the
+// skull ~12.4 wide, top ~15.4 above the head bone, back of the head ~4.5 behind it, face ~10 in
+// front). the wearer's head collider is roomy (see colliders.head - a hat on it would float
+// ~3 off the head), so a hat ignores it, minding its own snug one instead: the skull, a capsule
+// lying front to back, ~0.5 off the head - and the torso, shoulders, arms (a tail can drape down
+// the back). opts: cols, band ([front, back] heights - it slopes down between them, around the
+// sides), skull ([radius, length, position]), room (beyond the margin), tip (the dome's top,
+// tipped back - radians), crown (the dome's rows end this far from its top - radians - where
+// the tail starts), domeRows, tail (length), tailRows, taper (the tail's radius: (1 - u)^taper),
+// bend (radians, the tail's turn over its length), lean (the bend's plane, turned to the side -
+// radians, + to the left), pinRows (from the band up - default the whole dome: loose, the tail's
+// weight dragged it into the skull, through the head between its nodes), margin, ignore
+zero.base.clothes.cap = function(opts) {
+	opts = Object.assign({ cols: 16, band: [11, 4], skull: [6.6, 3, [0, 8.5, 2.8]], room: 0.3, tip: -0.3,
+		crown: 0.6, domeRows: 4, tail: 26, tailRows: 7, taper: 0.8, bend: 2.4, lean: 0.5, margin: 0.5,
+		ignore: ["head"] }, opts);
+	opts.pinRows = opts.pinRows || opts.domeRows + 1;
+	const V3 = (x, y, z) => new THREE.Vector3(x, y, z), M = opts.cols, sk = opts.skull, lean = -opts.lean,
+		d = opts.margin * 3 + opts.room, C = V3(...sk[2]), rad = V3(sk[0] + d, sk[0] + d, sk[0] + sk[1] / 2 + d),
+		pd = V3(0, Math.cos(opts.tip), Math.sin(opts.tip)), e1 = V3(0, -Math.sin(opts.tip), Math.cos(opts.tip)),
+		e2 = pd.clone().cross(e1), // (+x: the wearer's left)
+		// the dome: phi from its top, theta around it (0: the front; decreasing toward +x, so the
+		// faces face out - see ammo.panelMesh() - as the rows run up)
+		dir = (theta, phi) => pd.clone().multiplyScalar(Math.cos(phi)).add(e1.clone().multiplyScalar(Math.cos(theta) * Math.sin(phi)))
+			.add(e2.clone().multiplyScalar(Math.sin(theta) * Math.sin(phi))),
+		dome = (theta, phi) => dir(theta, phi).multiply(rad).add(C),
+		bandPhi = theta => { // where the dome's column at theta meets the band's height
+			const y = (opts.band[0] + opts.band[1]) / 2 + (opts.band[0] - opts.band[1]) / 2 * Math.cos(theta);
+			let lo = 0, hi = Math.PI;
+			for (let i = 0; i < 30; i++) {
+				const mid = (lo + hi) / 2;
+				dome(theta, mid).y > y ? lo = mid : hi = mid;
+			}
+			return lo;
+		},
+		axis = e2.clone().negate().applyAxisAngle(pd, lean), // (rotating pd about it: back, and to the side)
+		R = opts.domeRows + opts.tailRows, at = [],
+		thetas = [...Array(M + 1).keys()].map(k => -2 * Math.PI * k / M),
+		// the tail's spine, from the crown ring's center, and its rings' radii (x, z: the crown's)
+		spine = [C.clone().add(pd.clone().multiply(rad).multiplyScalar(Math.cos(opts.crown)))];
+	for (let i = 1; i <= opts.tailRows; i++) {
+		const u = (i - 0.5) / opts.tailRows; // (the midpoint's tangent)
+		spine.push(spine[i - 1].clone().add(pd.clone().applyAxisAngle(axis, opts.bend * u).multiplyScalar(opts.tail / opts.tailRows)));
+	}
+	for (let r = 0; r <= R; r++)
+		thetas.forEach(theta => {
+			let q;
+			if (r <= opts.domeRows) {
+				const pb = bandPhi(theta);
+				q = dome(theta, pb + (opts.crown - pb) * r / opts.domeRows);
+			} else {
+				const i = r - opts.domeRows, u = i / opts.tailRows, rot = opts.bend * u,
+					k = Math.pow(1 - u, opts.taper) * Math.sin(opts.crown);
+				q = spine[i].clone().add(e1.clone().applyAxisAngle(axis, rot).multiplyScalar(Math.cos(theta) * k * rad.z))
+					.add(e2.clone().applyAxisAngle(axis, rot).multiplyScalar(Math.sin(theta) * k * rad.x));
+			}
+			at.push(q.x, q.y, q.z);
+		});
+	return {
+		rigids: ["skull"],
+		onlyTex: ["cap"],
+		parts: [{
+			name: "skull", // (see above)
+			capsule: [sk[0], sk[1]],
+			sphereGeometry: sk[0],
+			rotation: [Math.PI / 2, 0, 0],
+			position: sk[2],
+			firm: true, // massless (see ammo.kinematic()) - the hat rests its weight on it
+			material: { transparent: true, opacity: 0 }
+		}, {
+			thing: "Cloth",
+			name: "cap",
+			panels: [{ name: "cap", cols: M, rows: R, at: at }],
+			seams: [
+				[["cap", [0, 0], [0, R]], ["cap", [M, 0], [M, R]]], // up the back
+				[["cap", [0, R], [M - 1, R]], ["cap", [1, R], [M, R]]] // the point: the last row, all one node
+			],
+			pins: [{ panel: "cap", nodes: [].concat(...[...Array(opts.pinRows).keys()].map(r => // the band (and up)
+				[...Array(M).keys()].map(c => [c, r]))) }],
+			margin: opts.margin,
+			ignore: opts.ignore,
+			pinned: true
+		}]
+	};
+};
+
+Object.assign(zero.base.clothes.head, {
+	nightcap: zero.base.clothes.cap({})
 });
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
