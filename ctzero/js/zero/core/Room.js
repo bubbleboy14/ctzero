@@ -711,6 +711,32 @@ zero.core.Room = CT.Class({
 				x: x2, y: y2, z: 1
 			})
 		];
+		this.asolids = this.solidify(rig);
+	},
+	// static boxes for the room's solid things (bumpers - see _bumpers - but those that move:
+	// see _movers), from their world bounds, for physics (eg clutter) to collide with. axis-
+	// aligned: a rotated thing gets its whole bounding box. (flat things, eg chainlink walls, get
+	// 1 unit of thickness)
+	_movers: ["gate"], // (a static box would stay put while it opens)
+	solidify: function(rig) {
+		const solids = [], box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+		let k, n, t, o;
+		for (k of this._bumpers) {
+			if (this._movers.includes(k)) continue;
+			for (n in this[k]) {
+				t = this[k][n];
+				o = t && (t.outerGroup ? t.outerGroup() : t.group);
+				if (!o) continue;
+				o.updateWorldMatrix(true, false); // (its ancestors' too - setFromObject() only does its own)
+				box.setFromObject(o);
+				if (box.isEmpty()) continue;
+				box.getCenter(c);
+				box.getSize(sz);
+				solids.push(rig({ x: c.x, y: c.y, z: c.z },
+					{ x: Math.max(1, sz.x), y: Math.max(1, sz.y), z: Math.max(1, sz.z) }));
+			}
+		}
+		return solids;
 	},
 	ammoize: function() {
 		if (this._ammoized) return;
@@ -718,7 +744,7 @@ zero.core.Room = CT.Class({
 		this.onReady(() => zero.core.ammo.onReady(this._ammoize));
 	},
 	unammoize: function() {
-		this._ammoized && this.asurfs.forEach(zero.core.ammo.delRigid);
+		this._ammoized && this.asurfs.concat(this.asolids || []).forEach(zero.core.ammo.delRigid);
 	},
 	components: function() {
 		var o, cz = [{
