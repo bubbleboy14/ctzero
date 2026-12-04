@@ -1,9 +1,13 @@
 zero.core.Cloth = CT.Class({
 	CLASSNAME: "zero.core.Cloth",
 	onremove: function() {
+		const ammo = zero.core.ammo, pins = this.thring.userData.pins || [];
 		delete this.opts.garment; // otherwise circular
-		zero.core.ammo.unSoft(this.thring);
-		zero.core.ammo.unKinematic(this.frame);
+		ammo.unSoft(this.thring);
+		ammo.unKinematic(this.frame);
+		// and its pins' frames (see ammo.pin()). (a garment's cloths can share frames - whichever
+		// goes first takes them: see ammo.unBody())
+		pins.forEach(p => ammo.unKinematic(p.frame));
 	},
 	modsoft: function(tweaks) {
 		const sbcfg = this.softBody.get_m_cfg();

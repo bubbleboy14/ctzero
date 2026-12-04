@@ -287,6 +287,9 @@ zero.core.Body = CT.Class({
 			itemz = this.items, heldz = this.held, bagged = this.bagged,
 			per = this.person, boz = this.opts, bod = this, isitem, isgarment;
 		return function(gdata) {
+			var gkey = gdata.key || gdata.fakeKey;
+			if (bod.isGeared(gkey))
+				return bod.log("equipper(): already geared: " + gkey);
 			if (!("bone" in gdata)) {
 				if (bagger) {
 					propts.rotation = [-Math.PI * 7 / 8, 0, 0];
@@ -307,7 +310,7 @@ zero.core.Body = CT.Class({
 				propts.wearer = bod; // for colliders (see Garment) - pulled out of opts by Garment.init()
 				boz.adder && (propts.clothAdder = boz.adder);
 			}
-			gthing = gmap[gdata.key || gdata.fakeKey] = zero.core.util.thing(CT.merge(propts, gdata, {
+			gthing = gmap[gkey] = zero.core.util.thing(CT.merge(propts, gdata, {
 				bones: bz,
 				onbuild: held && az[g].hand.grasp,
 				onremove: held && az[g].hand.release
@@ -320,8 +323,15 @@ zero.core.Body = CT.Class({
 				heldz[g] = itemz[gdata.name] = gthing;
 		};
 	},
+	// is gkey on? (not counting loading - see gear())
+	isGeared: function(gkey) {
+		var g = this.gearmap[gkey];
+		return g && !g.removed;
+	},
+	// gear (a nested { [part or side]: key }) - anything not already on (see isGeared()), so
+	// it's safe to pass the whole of a person's gear after adding to it
 	gear: function(gear, held, bagger) {
-		var g, gval, k, n;
+		var g, gval, k, n, pending = this.gearing;
 		for (g in gear) {
 			gval = gear[g];
 			if (gval) {
@@ -330,22 +340,40 @@ zero.core.Body = CT.Class({
 				else if (gval.startsWith("procedural.")) {
 					[k, n] = gval.split(".").slice(1);
 					this.equipper(g, held, bagger)(zero.base.clothes.procedurals(k, true, true)[n]);
-				} else
-					CT.db.one(gval, this.equipper(g, held, bagger), "json");
+				} else if (!pending[gval] && !this.isGeared(gval))
+					this.load(gval, this.equipper(g, held, bagger));
 			}
 		}
 	},
-	ungear: function(gkey, side, sub) { // sub? side where?
-		var g, gt, k, kz = gkey ? [gkey] : Object.keys(this.gearmap);
+	load: function(gkey, equip) { // (see gear())
+		var pending = this.gearing;
+		pending[gkey] = true;
+		CT.db.one(gkey, function(gdata) {
+			if (!pending[gkey]) return; // ungeared while loading
+			delete pending[gkey];
+			equip(gdata);
+		}, "json");
+	},
+	ungear: function(gkey, side) { // (side: a held item's hand. by limb, with no key: see Person.ungear())
+		var g, gt, k, s, kz = gkey ? [gkey] : Object.keys(this.gearmap).concat(Object.keys(this.gearing));
 		for (k of kz) {
+			delete this.gearing[k]; // (still loading: see gear())
 			g = this.gearmap[k];
+			if (!g) continue;
 			gt = g.opts.thing;
 			g.remove();
-			if (gt == "Garment")
-				delete this.garments[k];
-			else if (gt == "Item") {
-				delete this.items[g.name];
-				delete this.held[side];
+			if (gt == "Garment") {
+				if (this.garments[g.name] == g)
+					delete this.garments[g.name];
+			} else if (gt == "Item") {
+				if (this.items[g.name] == g)
+					delete this.items[g.name];
+				if (side) // (as asked)
+					delete this.held[side];
+				else // whichever hand holds it
+					for (s in this.held)
+						if (this.held[s] == g)
+							delete this.held[s];
 			}
 			delete this.gearmap[k];
 		}
@@ -356,7 +384,10 @@ zero.core.Body = CT.Class({
 		this.gear(gopts, false, area);
 	},
 	unbag: function(area, side) {
-		this.bagged[area][side].remove();
+		var g = this.bagged[area][side], k = g.opts.key || g.opts.fakeKey;
+		g.remove();
+		if (this.gearmap[k] == g)
+			delete this.gearmap[k];
 		delete this.bagged[area][side];
 	},
 	onremove: function() {
@@ -545,6 +576,7 @@ zero.core.Body = CT.Class({
 		}
 //		opts.frustumCulled = false; // TODO: figure out real problem and fix!!!
 		this.gearmap = {};
+		this.gearing = {}; // keys loading (see gear())
 		this.garments = {};
 		this._colliders = {}; // name: [users] - see collide()
 		this.items = {};

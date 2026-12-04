@@ -350,7 +350,10 @@ zero.core.ammo = {
 		zero.core.ammo._.consts[k] = v;
 	},
 	unBody: function(thring, group) {
-		const _ = zero.core.ammo._, ud = thring.userData, pb = ud.physicsBody;
+		const _ = zero.core.ammo._, ud = thring && thring.userData, pb = ud && ud.physicsBody;
+		// none: never made (eg a cloth removed before its soft body - see Cloth.onready()) or
+		// already gone (eg a frame shared by a garment's cloths - see Cloth.onremove())
+		if (!pb) return;
 		if (group == "softs")
 			_.physicsWorld.removeSoftBody(pb);
 		else

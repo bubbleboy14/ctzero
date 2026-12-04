@@ -267,6 +267,8 @@ zero.core.Person = CT.Class({
 				if (!g.worn.spine)
 					g.worn.spine = {};
 				loc = to.kind.split("_").pop();
+				g.worn.spine[loc] && g.worn.spine[loc] != key
+					&& bod.ungear(g.worn.spine[loc]); // (whatever was there)
 				g.worn.spine[loc] = key;
 				gobj[loc] = key;
 			}
@@ -670,8 +672,23 @@ zero.core.Person = CT.Class({
 	gear: function(gear) {
 		this.body.gear(gear);
 	},
+	// gkey, or (no gkey) everything worn on side (and sub, eg "arm") - or with no side either,
+	// everything
 	ungear: function(gkey, side, sub) {
-		this.body.ungear(gkey, side); // sub? side where?
+		var bod = this.body, worn = this.opts.gear.worn, area, leaves;
+		if (gkey || !side)
+			return bod.ungear(gkey, side);
+		area = worn && worn[side];
+		if (sub)
+			area = area && area[sub];
+		leaves = function(obj) {
+			return Object.values(obj || {}).reduce(function(keys, v) {
+				return keys.concat((v && typeof v == "object") ? leaves(v) : (v ? [v] : []));
+			}, []);
+		};
+		leaves(area).forEach(function(k) {
+			bod.ungear(k, side);
+		});
 	},
 	hold: function(key, side) {
 		var gobj = this.opts.gear,
