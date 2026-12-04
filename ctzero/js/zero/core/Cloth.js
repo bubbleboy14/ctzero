@@ -27,6 +27,7 @@ zero.core.Cloth = CT.Class({
 		mat.needsUpdate = true;
 	},
 	setsoft: function() {
+		if (this.removed) return; // taken off before its soft body was due (see onready())
 		const oz = this.opts;
 		this.frame = oz.frame;
 		if (typeof this.frame == "string")

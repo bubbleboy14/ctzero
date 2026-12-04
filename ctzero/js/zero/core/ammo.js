@@ -934,6 +934,10 @@ zero.core.ammo = {
 		_.aPositioner = new Ammo.btVector3();
 		_.aQuatter = new Ammo.btQuaternion();
 		_.softBodyHelpers = new Ammo.btSoftBodyHelpers();
+		// (a reset() loads a new ammo instance - its own wasm memory: buffers and objects made
+		// in the old one would point into nothing - see heap(), movePins())
+		_.heaps = {};
+		delete _.pinStill;
 		_.ready = true;
 		_.onreadies.forEach(cb => cb());
 		_.onload && _.onload();
