@@ -897,8 +897,9 @@ zero.base.clothes.top = function(opts) {
 		},
 		pt = (p, c, r) => p.at.slice((r * (N + 1) + c) * 3, (r * (N + 1) + c) * 3 + 3),
 		run = (c0, c1) => [...Array(c1 - c0 + 1).keys()].map(k => [c0 + k, 0]),
-		sl = opts.sleeves && Object.assign({ top: 6, rows: 6, elbow: false, blouse: 3, ignore: ["torso", "pelvis", "head"],
-			profile: [[0, 7, 8, 7.5], [17, 7, 9, 8], [26, 6.5, 10, 8.5], [29, 6.5, 9, 7.5], [31, 5, 5, 5]] }, opts.sleeves),
+		sl = opts.sleeves && Object.assign({ top: 6, rows: 6, elbow: true, blouse: 3, ignore: ["torso", "pelvis", "head"],
+			margin: 1.6, profile: [[0, 9.7, 10.7, 10.2], [17, 9.7, 11.7, 10.7], [26, 9.2, 12.7, 11.2],
+				[29, 9.2, 11.7, 10.2], [31, 5, 5, 5]] }, opts.sleeves),
 		// a sleeve (side: 1 left, -1 right): its own cloth, so it can mind the arm's colliders and
 		// ignore the body's (sl.ignore) - the top's are the other way around (the arm hangs against
 		// the body: no room for cloth between them). bullet can't sew two soft bodies together, so
@@ -910,8 +911,12 @@ zero.base.clothes.top = function(opts) {
 		// elbow (the inner ones short, the outer ones over the shoulder long), then sl.rows to the
 		// wrist. sl.profile: its cross section down the arm - [s (distance from the shoulder joint
 		// - the elbow's ~17.2, the wrist ~31), inner, outer, front/back] - from the arm's axis: clear
-		// of its colliders (+ the margin, ~2.1): the upper arm's 4.5, the forearm's 3.9. pinned at
-		// the cuff (on the forearm) and, if sl.elbow, all around the elbow row (on the upper arm)
+		// of its colliders (+ the margin, x3 - sl.margin's 1.6: 4.8): the upper arm's 4.5, the
+		// forearm's 3.9. (a wide margin, so a fast-moving arm - a spin, at a low frame rate - gets
+		// through less: from the default 0.7 (and 2.7 less all around), 1.6 cut the faces inside the
+		// arm (beyond the underarm's - see below) by about a third, and those at rest by a third.) pinned at
+		// the cuff (on the forearm) and, if sl.elbow, all around the elbow row (on the upper arm): at
+		// 30fps it hardly matters, but at 10fps (a busy frame) it halved the arms poking through on a spin-walk
 		sleeve = side => {
 			const p0 = side > 0 ? front : back, p1 = side > 0 ? back : front, // (so the faces face out)
 				spt = (p, c, r) => src.push([p.name, c, r]) && pt(p, c, r),
@@ -1030,7 +1035,7 @@ zero.base.clothes.top = function(opts) {
 			pins: Object.keys(pins).map(f => ({ panel: p.name, nodes: pins[f], frame: f == "undefined" ? undefined : f }))
 				.concat(sl.elbow ? [{ panel: p.name, nodes: [...Array(p.cols).keys()].map(c => [c, sl.top]), frame: s + "elbow" }] : [])
 				.concat([{ panel: p.name, nodes: [...Array(p.cols).keys()].map(c => [c, sl.top + sl.rows]), frame: s + "cuff" }]),
-			margin: opts.margin,
+			margin: sl.margin || opts.margin,
 			ignore: sl.ignore,
 			pinned: true
 		};
