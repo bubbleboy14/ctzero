@@ -383,6 +383,13 @@ zero.core.ammo = {
 		if (_.paused || !(softs.length || _.rigids.length || kz.length)) return;
 		dt = dt / 1000;
 		let k, s, r, i, n = 1;
+		// this frame's world matrices: the app ticks physics after moving things (bodies, bones)
+		// but before rendering, which is what refreshes matrixWorld - and getWorldPosition() etc
+		// only update the object itself, from its parent's (stale) matrixWorld. so every
+		// collider and pin frame (all kinematics - see pin(), anchor()) was a frame behind:
+		// pinned cloth trailed speed / fps (~7 running at 30fps), colliders lagged their limbs
+		for (k of kz)
+			k.updateWorldMatrix(true, false);
 		for (k of kz)
 			n = Math.max(n, ammo.aimKinematic(k));
 		n = Math.min(n, _.consts.maxSubsteps);

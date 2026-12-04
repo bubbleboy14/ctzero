@@ -806,6 +806,13 @@ Object.assign(zero.base.clothes.pelvis, {
 // column out to the strap, eg [1, 1, 2, 4] scoops), belt (a row below the armpits pinned all
 // around to the pelvis bone - eg at the waist), sleeves ({ top, rows, profile } - see sleeve()),
 // margin, ignore (collider groups)
+// opts.relDamping (see ammo.settle()) on all of a garment's cloths, if given - more: the cloth
+// follows its frame's motion more closely (trails less on a sudden start, swings less)
+zero.base.clothes.damped = function(garment, relDamping) {
+	relDamping && garment.parts.forEach(p => p.thing == "Cloth" && (p.relDamping = relDamping));
+	return garment;
+};
+
 zero.base.clothes.top = function(opts) {
 	opts = Object.assign({ cols: 8, radius: 10.8, flare: [1, 1, 1, 1.05, 1.15, 1.25], hem: 8, step: 4,
 		neck: [1, 1], strapX: [8, 10.6], strapRoom: 0.2, margin: 0.5, ignore: ["arms", "head"] }, opts);
@@ -1040,7 +1047,7 @@ zero.base.clothes.top = function(opts) {
 			pinned: true
 		};
 	});
-	return {
+	return zero.base.clothes.damped({
 		boxGeometry: [2, 2, 2], // the (invisible) frame, at the ribs bone (the panels are laid out around it)
 		material: { transparent: true, opacity: 0 },
 		onlyTex: ["top"].concat(sleeves.map(p => p.name), nf ? ["frill"] : []),
@@ -1108,7 +1115,7 @@ zero.base.clothes.top = function(opts) {
 			ignore: opts.ignore,
 			pinned: true
 		}] : [])
-	};
+	}, opts.relDamping);
 };
 
 Object.assign(zero.base.clothes.ribs, {
@@ -1199,7 +1206,7 @@ zero.base.clothes.cap = function(opts) {
 			}
 			at.push(q.x, q.y, q.z);
 		});
-	return {
+	return zero.base.clothes.damped({
 		rigids: ["skull"],
 		onlyTex: ["cap"],
 		parts: [{
@@ -1224,7 +1231,7 @@ zero.base.clothes.cap = function(opts) {
 			ignore: opts.ignore,
 			pinned: true
 		}]
-	};
+	}, opts.relDamping);
 };
 
 Object.assign(zero.base.clothes.head, {
