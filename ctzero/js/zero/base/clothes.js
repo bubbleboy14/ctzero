@@ -651,6 +651,7 @@ zero.base.clothes.colliders = { // capsules - rounded ends, so cloth can't perch
 		// roomy: a snug one (9, ~1.3 clear of the back of the skull) showed the head through a
 		// veil - coarse cloth (8-unit segments) cuts corners across a curve, ~2 deep at r9.
 		// this clears the nose by ~1 and the crown, ears and back of the head by ~3
+		group: "head", // (a top's straps can ignore it - see top())
 		capsule: [11, 5], // 27 tall overall
 		sphereGeometry: 11,
 		// massless (see ammo.kinematic()): cloth hangs its weight on the head, and sank through one
@@ -783,6 +784,150 @@ Object.assign(zero.base.clothes.pelvis, {
 	// knee, snug at the calf, then flared. (at 0.72 by the knee, the swinging thigh poked through)
 	// (calfRow: the snug calf follows the shin - see pants())
 	bellbottoms: zero.base.clothes.pants({ legHeight: 48, calfRow: 10, legFlare: [1, 1, 0.97, 0.93, 0.9, 0.78, 0.8, 1.3, 1.9] })
+});
+
+// a sleeveless top sewn from two panels (see ammo.panelMesh()), front and back, joined down the
+// sides (below the armholes) and over the shoulders, the shoulder seams pinned to the clavicles
+// (so it hangs from them, like on a hanger), and pinned all around at armpit height. laid out ribs-local, around the default body's
+// colliders (see colliders): the body is a band around the torso, from armpit height down to the
+// hips (flaring over the pelvis collider); above it, each panel rises a little in the middle (the
+// neckline) and, on each side, in a strap that goes up the chest (or back) and arcs over the
+// shoulder collider to the seam on top. it ignores the head collider: its roomy dome reaches down
+// past the neck, leaving no room for a strap between it and the shoulders' inside x ~9 - the
+// straps' tops are pinned to the clavicles anyway (and stay below the chin). the arms hang right
+// against the torso (no room there either), so it ignores them, like the pinafore.
+// opts: cols (per panel, even), radius (the band's, at armpit height), flare (see ammo._.tube), hem
+// (rows below the armpits), step (row height), strap ([outer, inner] columns, counted from the
+// side seam - default [cols / 8, cols / 4]), strapX ([inner, outer] x of the strap over the
+// shoulder), strapRoom (its clearance over the shoulder collider, beyond its margin), neck
+// ([front, back] rows above the armpits - each a number (flat), or a profile: from the middle
+// column out to the strap, eg [1, 1, 2, 4] scoops), margin, ignore (collider groups)
+zero.base.clothes.top = function(opts) {
+	opts = Object.assign({ cols: 8, radius: 10.8, flare: [1, 1, 1, 1.05, 1.15, 1.25], hem: 8, step: 4,
+		neck: [1, 1], strapX: [8, 10.6], strapRoom: 0.2, margin: 0.5, ignore: ["arms", "head"] }, opts);
+	const N = opts.cols, R = opts.radius, Y = 11.5, // armpit height
+		so = opts.strap ? opts.strap[0] : N / 8, si = opts.strap ? opts.strap[1] : N / 4, // strap columns
+		cm = opts.margin * 3, // the cloth's collision margin (see ammo.softBody())
+		sh = { z: -0.4, r: 5 + cm + opts.strapRoom }, // the shoulders' colliders (center z, radius) - the straps' arc
+		shY = x => { // the shoulder collider's axis height at x (sloping down and out, then its end)
+			const s = Math.max(-4, Math.min(4, (7 - Math.abs(x)) / 0.932));
+			return 17.35 + 0.362 * s;
+		},
+		fl = Array.isArray(opts.flare) ? opts.flare : [1, opts.flare],
+		flareAt = t => {
+			const x = t * (fl.length - 1), j = Math.min(Math.floor(x), fl.length - 2);
+			return fl[j] + (fl[j + 1] - fl[j]) * (x - j);
+		},
+		poly = (pts, d) => { // the point d along polyline pts
+			for (let i = 1; i < pts.length; i++) {
+				const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+				if (d <= l || i == pts.length - 1)
+					return a.map((v, k) => v + (b[k] - v) * Math.min(1, d / l));
+				d -= l;
+			}
+		},
+		// a column's way up from A (at armpit height): to the chest (back) in front of (behind) the
+		// shoulder collider at x, then arcing over it to the top
+		path = (A, x, zf) => {
+			const y = shY(x), pts = [A];
+			for (let i = 0; i <= 8; i++) {
+				const phi = Math.PI / 2 * i / 8;
+				pts.push([x, y + sh.r * Math.sin(phi), sh.z + zf * sh.r * Math.cos(phi)]);
+			}
+			let L = 0;
+			for (let i = 1; i < pts.length; i++)
+				L += Math.hypot(...pts[i].map((v, k) => v - pts[i - 1][k]));
+			return { pts: pts, L: L };
+		},
+		panel = (name, back) => {
+			// columns: around the front (back: around the back), from one side seam to the other
+			const th = c => (back ? Math.PI / 2 : -Math.PI / 2) + Math.PI * c / N,
+				fromSide = c => Math.min(c, N - c), side = c => Math.sign(Math.sin(th(c))),
+				isStrap = c => fromSide(c) >= so && fromSide(c) <= si,
+				neck = opts.neck[back ? 1 : 0], zf = back ? -1 : 1,
+				paths = [], heights = [];
+			for (let c = 0; c <= N; c++) {
+				const a = th(c), A = [R * Math.sin(a), Y, R * Math.cos(a)];
+				if (isStrap(c)) { // up the chest (back), then over the shoulder
+					const f = si == so ? 0 : (fromSide(c) - so) / (si - so),
+						p = path(A, side(c) * (opts.strapX[1] + (opts.strapX[0] - opts.strapX[1]) * f), zf);
+					paths.push(p);
+					heights.push(Math.max(1, Math.round(p.L / opts.step)));
+				} else if (fromSide(c) > si) { // the neckline: up toward the chest end of the shoulder
+					const d = Math.abs(c - N / 2);
+					paths.push(Object.assign(path(A, A[0], zf), { neck: true }));
+					heights.push(Array.isArray(neck) ? neck[Math.min(Math.round(d), neck.length - 1)] : neck);
+				} else { // the armholes (down to the side seams)
+					paths.push(null);
+					heights.push(0);
+				}
+			}
+			// the straps' height (rows) - the same on all of them, so the seam meets
+			const U = Math.max(...heights.filter((h, c) => isStrap(c)));
+			heights.forEach((h, c) => isStrap(c) && (heights[c] = U));
+			const rows = U + opts.hem, at = [], cut = [];
+			for (let r = 0; r <= rows; r++)
+				for (let c = 0; c <= N; c++) {
+					if (r < U) { // above the armpits: j steps up this column's path (if it goes that high)
+						const j = U - r, p = paths[c];
+						if (!p || j > heights[c])
+							at.push(0, 0, 0);
+						else // (straps: evenly to the top; the neckline: a row height per row)
+							at.push(...poly(p.pts, j * (p.neck ? opts.step : p.L / U)));
+					} else { // the band
+						const t = (r - U) / opts.hem, a = th(c), rr = R * flareAt(t);
+						at.push(rr * Math.sin(a), Y - opts.step * (r - U), rr * Math.cos(a));
+					}
+				}
+			for (let r = 0; r < U; r++) // cells above the armpits, where both their columns reach
+				for (let c = 0; c < N; c++)
+					if (heights[c] < U - r || heights[c + 1] < U - r)
+						cut.push([c, r, c + 1, r + 1]);
+			return { name: name, cols: N, rows: rows, at: at, cut: cut, U: U }; // (each: the whole texture)
+		},
+		front = panel("front"), back = panel("back", true), U = front.U, rows = front.rows,
+		run = (c0, c1) => [...Array(c1 - c0 + 1).keys()].map(k => [c0 + k, 0]);
+	delete front.U;
+	delete back.U;
+	return {
+		boxGeometry: [2, 2, 2], // the (invisible) frame, at the ribs bone (the panels are laid out around it)
+		material: { transparent: true, opacity: 0 },
+		onlyTex: ["top"],
+		parts: ["left", "right"].map(side => ({ // the shoulder seams' pins' frames
+			name: side[0] + "pin",
+			bone: side + "_arm_clavicle",
+			boxGeometry: [1, 1, 1],
+			material: { transparent: true, opacity: 0 }
+		})).concat([{
+			thing: "Cloth",
+			name: "top",
+			panels: [front, back],
+			seams: [ // front columns run -x (right) to +x (left); back ones +x to -x
+				[["front", [N, U], [N, rows]], ["back", [0, U], [0, rows]]], // left side
+				[["front", [0, U], [0, rows]], ["back", [N, U], [N, rows]]], // right side
+				[["front", [N - si, 0], [N - so, 0]], ["back", [si, 0], [so, 0]]], // left shoulder
+				[["front", [so, 0], [si, 0]], ["back", [N - so, 0], [N - si, 0]]] // right shoulder
+			],
+			pins: [
+				{ panel: "front", nodes: run(N - si, N - so), frame: "lpin" },
+				{ panel: "front", nodes: run(so, si), frame: "rpin" },
+				// and all around at armpit height, to the frame (on the ribs): hung from the shoulders
+				// alone, a sprint left the band behind, and its hem got caught on the wrong side of
+				// the pelvis and torso colliders for good (pinning a few points there didn't do it)
+				{ panel: "front", nodes: [...Array(N + 1).keys()].map(c => [c, U]) },
+				{ panel: "back", nodes: [...Array(N - 1).keys()].map(c => [c + 1, U]) } // (sides: done)
+			],
+			margin: opts.margin,
+			ignore: opts.ignore,
+			pinned: true
+		}])
+	};
+};
+
+Object.assign(zero.base.clothes.ribs, {
+	jumper: zero.base.clothes.top({}),
+	// finer (16 columns, 3 tall), for wider straps (2 cells) and a scooped neckline
+	jersey: zero.base.clothes.top({ cols: 16, step: 3, hem: 11, strapX: [7.5, 12], neck: [[1, 1, 2, 4], [2, 2, 3, 4]] })
 });
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {

@@ -53,7 +53,8 @@ zero.core.ammo = {
 			left: 64,
 			right: 128,
 			pelvis: 256,
-			arms: 512
+			arms: 512,
+			head: 1024
 		},
 		defQuat: {
 			x: 0, y: 0, z: 0, w: 1
@@ -201,6 +202,18 @@ zero.core.ammo = {
 			Ammo.destroy(v);
 			Ammo.destroy(still);
 		},
+		// a panel cloth's soft body (see ammo.panelMesh()): its nodes, placed by the frame, joined
+		// by its faces' edges (CreateFromTriMesh: a link per edge, node i = mesh vertex i)
+		panelBody: function(cloth, frame) {
+			const ammo = zero.core.ammo, _ = ammo._, m = ammo.panelMesh(cloth.opts),
+				mw = frame.matrixWorld, v = new THREE.Vector3(), xs = [];
+			for (let i = 0; i < m.count; i++) {
+				v.fromArray(m.pos, i * 3).applyMatrix4(mw);
+				xs.push(v.x, v.y, v.z);
+			}
+			return _.softBodyHelpers.CreateFromTriMesh(_.physicsWorld.getWorldInfo(),
+				xs, m.faces, m.faces.length / 3, false);
+		},
 		// geometry vertex -> soft body node. mergeVertices() (Thing's bufferGeometry) renumbers
 		// the plane's vertices in order of first appearance, which interleaves the top two rows,
 		// so vertex i isn't node i. a tube's plane has an extra column (closing the seam) that
@@ -214,6 +227,111 @@ zero.core.ammo = {
 					+ Math.round(uv.getX(i) * cols) % (nz + 1));
 			return map;
 		}
+	},
+	// a cloth sewn from panels (opts.panels, opts.seams, opts.pins) - one soft body, since bullet
+	// can't link nodes of different soft bodies (ammo doesn't expose its cluster joints either):
+	// a seam is nodes SHARED by the panels it joins. each panel is a grid:
+	// - { name, cols, rows, at, cut, uv }: at: its (cols + 1) * (rows + 1) points (frame-local
+	//   [x, y, z]s, flattened, row by row from the top) - where it's sewn up, which is also its
+	//   rest shape (bullet takes link lengths from the first step). cut: cells left out (eg
+	//   armholes, a neckline) - [c0, r0, c1, r1] rectangles of cells c0 <= c < c1, r0 <= r < r1.
+	//   uv: [u0, v0, u1, v1] - where its texture comes from (default the whole texture)
+	// - seams: [[panel, [c, r], [c, r]], [panel, [c, r], [c, r]]]: two runs of points along grid
+	//   lines (ends included, the same number of points), joined point for point
+	// - pins: [{ panel, nodes: [[c, r], ...], frame }]: pinned (see pin()) to that garment
+	//   part (or the cloth's frame)
+	// the drawn mesh keeps each panel's own vertices (its own uvs - see Cloth), mapped to nodes
+	panelMesh: function(coz) {
+		if (coz._pmesh) return coz._pmesh;
+		const P = {}, parent = [], used = [], cells = [], pos = [], nodeOf = {},
+			faces = [], rverts = [], ruv = [], rindex = [], rnode = [], rid = {};
+		let off = 0, p, c, r, k;
+		for (p of coz.panels) {
+			P[p.name] = { off: off, w: p.cols + 1, p: p };
+			for (k = 0; k < (p.cols + 1) * (p.rows + 1); k++)
+				parent.push(off + k);
+			off += (p.cols + 1) * (p.rows + 1);
+		}
+		const id = (name, c, r) => P[name].off + r * P[name].w + c,
+			find = i => {
+				while (parent[i] != i)
+					i = parent[i] = parent[parent[i]];
+				return i;
+			},
+			cut = (p, c, r) => (p.cut || []).some(q => c >= q[0] && c < q[2] && r >= q[1] && r < q[3]),
+			run = (name, a, b) => {
+				const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])), out = [];
+				for (let i = 0; i <= n; i++)
+					out.push(id(name, a[0] + Math.sign(b[0] - a[0]) * i, a[1] + Math.sign(b[1] - a[1]) * i));
+				return out;
+			};
+		for (p of coz.panels)
+			for (r = 0; r < p.rows; r++)
+				for (c = 0; c < p.cols; c++)
+					if (!cut(p, c, r)) {
+						k = [id(p.name, c, r), id(p.name, c + 1, r), id(p.name, c, r + 1), id(p.name, c + 1, r + 1)];
+						k.forEach(i => used[i] = true);
+						cells.push(k);
+					}
+		for (const s of (coz.seams || [])) {
+			const a = run(...s[0]), b = run(...s[1]);
+			a.length == b.length || CT.log("ammo.panelMesh(): uneven seam " + JSON.stringify(s));
+			a.forEach((i, j) => b[j] != undefined && (parent[find(i)] = find(b[j])));
+		}
+		// nodes: one per set of joined (used) points, at their average
+		const sums = {};
+		for (p of coz.panels) {
+			const o = P[p.name].off;
+			for (k = 0; k < (p.cols + 1) * (p.rows + 1); k++) {
+				if (!used[o + k]) continue;
+				const root = find(o + k);
+				if (!(root in nodeOf)) {
+					nodeOf[root] = pos.length / 3;
+					pos.push(0, 0, 0);
+					sums[root] = 0;
+				}
+				const n = nodeOf[root] * 3;
+				pos[n] += p.at[k * 3];
+				pos[n + 1] += p.at[k * 3 + 1];
+				pos[n + 2] += p.at[k * 3 + 2];
+				sums[root]++;
+				// drawn vertex
+				const uv = p.uv || [0, 0, 1, 1], cc = k % (p.cols + 1), rr = Math.floor(k / (p.cols + 1));
+				rid[o + k] = rnode.length;
+				rnode.push(nodeOf[root]);
+				rverts.push(p.at[k * 3], p.at[k * 3 + 1], p.at[k * 3 + 2]);
+				ruv.push(uv[0] + (uv[2] - uv[0]) * cc / p.cols, uv[3] - (uv[3] - uv[1]) * rr / p.rows);
+			}
+		}
+		for (const root in sums)
+			for (k = 0; k < 3; k++)
+				pos[nodeOf[root] * 3 + k] /= sums[root];
+		// faces: two per cell - (c, r), (c, r + 1), (c + 1, r): normals face out when columns run
+		// left to right and rows top to bottom, seen from outside
+		const node = i => nodeOf[find(i)], tri = (a, b, d) => {
+			if (node(a) == node(b) || node(b) == node(d) || node(a) == node(d)) return; // sewn shut
+			faces.push(node(a), node(b), node(d));
+			rindex.push(rid[a], rid[b], rid[d]);
+		};
+		for (k of cells) {
+			tri(k[0], k[2], k[1]);
+			tri(k[1], k[2], k[3]);
+		}
+		const m = { count: pos.length / 3, pos: pos, faces: faces, rverts: rverts, ruv: ruv,
+			rindex: rindex, rnode: rnode, node: (name, c, r) => used[id(name, c, r)] ? node(id(name, c, r)) : undefined,
+			pins: (coz.pins || []).map(pp => ({ frame: pp.frame,
+				nodes: pp.nodes.map(q => node(id(pp.panel, q[0], q[1]))) })) };
+		Object.defineProperty(coz, "_pmesh", { value: m }); // (not enumerable - not copied, not saved)
+		return m;
+	},
+	// the drawn mesh for a panel cloth (see panelMesh(), Cloth)
+	panelGeometry: function(coz) {
+		const m = zero.core.ammo.panelMesh(coz), geo = new THREE.BufferGeometry();
+		geo.addAttribute("position", new THREE.Float32BufferAttribute(m.rverts, 3));
+		geo.addAttribute("uv", new THREE.Float32BufferAttribute(m.ruv, 2));
+		geo.setIndex(m.rindex);
+		geo.computeVertexNormals();
+		return geo;
 	},
 	setConst: function(k, v) {
 		zero.core.ammo._.consts[k] = v;
@@ -482,7 +600,7 @@ zero.core.ammo = {
 	tickSoft: function(s) {
 		s.frusted = 0; // no cached verdict (see camera.visible()) - a moving cloth's is stale fast
 		if (!zero.core.camera.visible(s)) return;
-		const geo = s.geometry,
+		const ammo = zero.core.ammo, geo = s.geometry,
 			attrs = geo.attributes,
 			pos = attrs.position,
 			positions = pos.array,
@@ -497,8 +615,25 @@ zero.core.ammo = {
 			positions[ifloat++] = nodePos.z();
 		}
 		geo.computeVertexNormals();
+		s.userData.seamed && ammo.smoothSeams(s);
 //		geo.computeFaceNormals();
 		pos.needsUpdate = attrs.normal.needsUpdate = true;
+	},
+	// a panel cloth's seams (see panelMesh()) are drawn with each panel's own vertices (their own
+	// uvs), so each side of a seam gets its own normal - a crease in the shading. average them.
+	// on by default - a cloth's opts.smoothSeams: false keeps the crease (see softBody())
+	smoothSeams: function(s) {
+		const nmap = s.userData.nodeMap, nrm = s.geometry.attributes.normal.array, sum = s.userData.seamed;
+		let i, k;
+		sum.fill(0);
+		for (i = 0; i < nmap.length; i++)
+			for (k = 0; k < 3; k++)
+				sum[nmap[i] * 3 + k] += nrm[i * 3 + k];
+		for (i = 0; i < nmap.length; i++) {
+			const n = nmap[i] * 3, l = Math.hypot(sum[n], sum[n + 1], sum[n + 2]) || 1;
+			for (k = 0; k < 3; k++)
+				nrm[i * 3 + k] = sum[n + k] / l;
+		}
 	},
 	tickRigid: function(r) {
 		const _ = zero.core.ammo._,
@@ -593,6 +728,10 @@ zero.core.ammo = {
 			influence = ("anchorInfluence" in coz) ? coz.anchorInfluence : consts.anchorInfluence,
 			endPoint = (nz + 1) * (coz.numSegsY + 1) - 1, // last node
 			softBody = cloth.thring.userData.physicsBody;
+		if (coz.panels) { // pinned where its opts.pins say (see panelMesh())
+			ammo.kineBody(anchor, afriction, coz.firmAnchors);
+			return ammo.pin(cloth, anchor, []);
+		}
 		if (Array.isArray(anchor)) {
 			const aseg = endPoint / anchor.length;
 			anchor.forEach((a, i) => softBody.appendAnchor(Math.floor(aseg * i),
@@ -660,14 +799,24 @@ zero.core.ammo = {
 			for (let c = 0; c < row; c++)
 				add(ep.row * row + c, f);
 		}
+		for (const pp of (coz.panels ? ammo.panelMesh(coz).pins : [])) { // a panel cloth's (see panelMesh())
+			const f = pp.frame ? coz.garment[pp.frame].thring : frame;
+			f == frame || ammo.kineBody(f, coz.anchorFriction, true);
+			pp.nodes.forEach(i => add(i, f));
+		}
 	},
 	softBody: function(cloth, anchor, anchorPoints, afriction) {
 		const ammo = zero.core.ammo, _ = ammo._, consts = _.consts, coz = cloth.opts,
-			softBody = _.patch(cloth, anchor), udata = cloth.thring.userData,
+			softBody = coz.panels ? _.panelBody(cloth, anchor) : _.patch(cloth, anchor),
+			udata = cloth.thring.userData,
 			sbcfg = softBody.get_m_cfg(), m = coz.margin || consts.margin;
 
 		(coz.tube || coz.wrap) && _.tube(cloth, softBody, anchor);
-		coz.ellipsoid || (udata.nodeMap = _.nodeMap(cloth));
+		coz.ellipsoid || (udata.nodeMap = coz.panels ? ammo.panelMesh(coz).rnode : _.nodeMap(cloth));
+		// smooth shading across a panel cloth's seams (see smoothSeams()) - on unless opts.smoothSeams
+		// is false (eg for a sharp edge where the seam is a fold)
+		delete udata.seamed;
+		coz.panels && coz.smoothSeams !== false && (udata.seamed = new Float32Array(ammo.panelMesh(coz).count * 3));
 
 		sbcfg.set_kAHR(consts.anchorHardness);
 		sbcfg.set_viterations(10);

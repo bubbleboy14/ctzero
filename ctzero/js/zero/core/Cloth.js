@@ -49,9 +49,9 @@ zero.core.Cloth = CT.Class({
 			flatDim: "z",
 			matcat: "Lambert",
 			anchorPoints: "ends",
-			bufferGeometry: true,
+			bufferGeometry: !opts.panels,
 			noAlphaTest: true,
-			planeGeometry: opts.tube ? // extra column closes the seam (see ammo._.tube/nodeMap)
+			planeGeometry: opts.panels ? null : opts.tube ? // extra column closes the seam (see ammo._.tube/nodeMap)
 				[opts.width + opts.segLen, opts.height, opts.numSegsZ + 1, opts.numSegsY]
 				: [opts.width, opts.height, opts.numSegsZ, opts.numSegsY],
 			material: {
@@ -60,5 +60,7 @@ zero.core.Cloth = CT.Class({
 				side: THREE.DoubleSide
 			}
 		}, this.opts);
+		if (opts.panels) // sewn from panels: its own mesh (see ammo.panelMesh())
+			opts.geometry = zero.core.ammo.panelGeometry(opts);
 	}
 }, zero.core.Thing);
