@@ -865,8 +865,11 @@ zero.core.Thing = CT.Class({
 		this.unvideo();
 		this.unvsplay();
 		this.unimix();
-		if (oz.key)
-			delete zero.core.Thing._things[oz.key];
+		// (only if it's still this one: another thing can have the same key - eg the same held
+		// item on a new body, while the old one's still on its way out - see Room.eject())
+		var tkey = oz.key || oz.fakeKey;
+		if (tkey && zero.core.Thing._things[tkey] == this)
+			delete zero.core.Thing._things[tkey];
 		this.removeParts();
 		this.onremove && this.onremove();
 		oz.onremove && oz.onremove();
