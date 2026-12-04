@@ -943,7 +943,11 @@ Object.assign(zero.base.clothes.ribs, {
 	// sit) under it, with margin 0.7 (as the skirt's: at 0.5, sitting pushed ~50 faces into the
 	// thighs) - plus wide straps (3 cells: shoulders, more than straps) and a higher, rounder neck
 	pinafore: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 4, hem: 12, strap: [2, 5], strapX: [7.5, 12.5],
-		neck: [[2, 3, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.25, 1.38, 1.52, 1.64, 1.75], margin: 0.7 })
+		neck: [[2, 3, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.25, 1.38, 1.52, 1.64, 1.75], margin: 0.7 }),
+	// the pinafore's top, shorter (to just below the hips: 36 below the armpits) and straighter -
+	// just enough flare to clear the pelvis collider (1.35 at the hem, ~14.6)
+	tunic: zero.base.clothes.top({ cols: 16, step: 3, hemStep: 4, hem: 9, strap: [2, 5], strapX: [7.5, 12.5],
+		neck: [[2, 3, 4], [3, 3, 4]], flare: [1, 1, 1, 1.08, 1.22, 1.3, 1.35], margin: 0.7 })
 });
 
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
