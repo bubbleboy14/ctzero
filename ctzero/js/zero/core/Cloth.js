@@ -19,7 +19,12 @@ zero.core.Cloth = CT.Class({
 		this.softBody = zero.core.ammo.softBody(this, this.frame, oz.anchorPoints, oz.anchorFriction);
 		oz.tweaks && this.modsoft(oz.tweaks);
 		oz.postTweaks && setTimeout(() => this.modsoft(oz.postTweaks), 5000);
-		this.thring.material.transparent = oz.reallyTrans || false;
+		// (see init(): hidden till now) - opacity too: with an alpha canvas (camera opts.alpha),
+		// an opaque material's 0 still lands in the pixel's alpha, showing what's behind the page
+		const mat = this.thring.material;
+		mat.transparent = oz.reallyTrans || false;
+		mat.opacity = oz.reallyOpacity;
+		mat.needsUpdate = true;
 	},
 	setsoft: function() {
 		const oz = this.opts;
@@ -45,6 +50,7 @@ zero.core.Cloth = CT.Class({
 			opts.frame = opts.scene;
 		opts.scene = zero.core.camera.scene;
 		opts.reallyTrans = opts.material && opts.material.transparent;
+		opts.reallyOpacity = (opts.material && "opacity" in opts.material) ? opts.material.opacity : 1;
 		if ((opts.tube || opts.wrap) && opts.flatDim == "y") {
 			CT.log("Cloth: tube/wrap needs a vertical (flatDim z or x) patch - ignoring it");
 			opts.tube = opts.wrap = false;
