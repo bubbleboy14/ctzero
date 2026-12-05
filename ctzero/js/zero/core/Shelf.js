@@ -118,11 +118,14 @@ zero.core.Shelf = CT.Class({
 		this.doors = [];
 		this._bodyTop = ll + bheight - voff;
 		this.initLegs(lw, lfl, wh, legy, dh);
-		oz.back && this.initSide("back", [w, bheight, 2], [0, backy, -dh]);
-		oz.front && this.initSide("front", [w, fheight, 2], [0, fronty, dh]);
+		// (opts.panel: the back/front/sides' thickness - eg a couch's padded arms and back. thicker
+		// ones are set in, so their outer faces stay where 2-thick boards' were)
+		const pt = oz.panel, pin = (pt - 2) / 2;
+		oz.back && this.initSide("back", [w, bheight, pt], [0, backy, pin - dh]);
+		oz.front && this.initSide("front", [w, fheight, pt], [0, fronty, dh - pin]);
 		if (oz.sides) {
-			this.initSide("left", [2, sheight, d], [-wh, sidey, 0]);
-			this.initSide("right", [2, sheight, d], [wh, sidey, 0]);
+			this.initSide("left", [pt, sheight, d], [pin - wh, sidey, 0]);
+			this.initSide("right", [pt, sheight, d], [wh - pin, sidey, 0]);
 		}
 		this.initLevels(voff);
 		oz.lid && this.initLid(voff);
@@ -256,6 +259,7 @@ zero.core.Shelf = CT.Class({
 			depth: 40,
 			spacing: 20,
 			thickness: 4,
+			panel: 2, // the back/front/sides' thickness
 			sides: false, // |true|tall
 			front: false, // |true|tall
 			back: false,  // |true|tall

@@ -93,6 +93,22 @@ zero.base.carpentry = {
 			full: false
 		}
 	},
+	couch: { // a 3-seater (~180x85cm at the counters' ~1.15cm/unit): a cushion of a seat on short
+		// legs (top ~39 up), padded arms (~13 above it) and back (~71 up) - "tall" sides and back
+		// rise one and two spacings over the seat
+		width: 155,
+		depth: 74,
+		spacing: 19,
+		thickness: 12,
+		panel: 12,
+		sides: "tall",
+		back: "tall",
+		legs: {
+			length: 33,
+			width: 4,
+			full: false
+		}
+	},
 	cot: { // a low camp bed: a long frame on short legs (lieable: see vu.clix) - ~190x70cm, ~36cm
 		// high at the counters' scale. long along its z (depth), like any bed: lying turns you
 		// to its yaw, head toward its -z (see Doer.recliners.lie())
