@@ -3,7 +3,9 @@ zero.core.Doer = CT.Class({
 	recliners: {
 		lie: function(target) {
 			var bod = this.person.body, tp = target.position(),
-				os = bod.springs.orientation, yaw = target.placer.rotation.y, TAU = 2 * Math.PI;
+				os = bod.springs.orientation, TAU = 2 * Math.PI,
+				// (its world yaw - eg a piece of an ensemble turns with it: see Shelving)
+				yaw = new THREE.Euler().setFromQuaternion(target.placer.getWorldQuaternion(new THREE.Quaternion()), "YXZ").y;
 			bod.lying = true;
 			this.recliners.from(target);
 			// lie tips us back around our own x axis (Body's YXZ rotation order), so our head

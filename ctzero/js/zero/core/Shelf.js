@@ -246,6 +246,14 @@ zero.core.Shelf = CT.Class({
 		cam.follow(this);
 		cam.move(this.looker.position(null, true));
 	},
+	// a piece of an ensemble (see Shelving) reports its world position (a getter, without
+	// world): the person code (approach(), orient(), Doer's sit/lie) treats a carpentry
+	// position as room-relative, and a piece's own is relative to its ensemble. (so don't
+	// give a piece positioners to move it by - see Thing.setBounds(): set its position)
+	position: function(position, world) {
+		return zero.core.Thing.prototype.position.call(this, position,
+			world || (!position && this.opts.ensemble));
+	},
 	init: function(opts) {
 		const bs = zero.base.carpentry[opts.variety];
 		opts.legs = CT.merge(this.opts.legs, bs.legs, {
@@ -267,3 +275,20 @@ zero.core.Shelf = CT.Class({
 		}, this.opts);
 	}
 }, zero.core.Thing);
+
+// the class for a carpentry variety: Shelving for an ensemble (a preset with pieces), else Shelf
+zero.core.Shelf.thing = function(variety) {
+	const bs = zero.base.carpentry[variety];
+	return (bs && bs.pieces) ? "Shelving" : "Shelf";
+};
+
+// a piece's height (body: legs + back/sides - not a top slab), as preassemble() works it out,
+// from its opts over its variety's preset over the defaults (see init())
+zero.core.Shelf.height = function(opts) {
+	const bs = zero.base.carpentry[opts.variety] || {}, dz = { levels: 1, spacing: 20, sides: false, back: false },
+		get = k => (k in opts) ? opts[k] : (k in bs) ? bs[k] : dz[k],
+		legs = Object.assign({ length: 40 }, bs.legs, opts.legs),
+		levels = get("levels"), spacing = get("spacing"),
+		sheight = (levels - ((get("sides") == "tall") ? 0 : 1)) * spacing;
+	return legs.length + ((get("back") == "tall") ? sheight + spacing : sheight);
+};

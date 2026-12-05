@@ -588,8 +588,8 @@ zero.core.Room = CT.Class({
 			pbase.circuit = base.circuit || "default";
 		if (cat == "panel")
 			pbase.thing = "Panel";
-		else if (cat == "carpentry") // fixture carpentry - same Shelf the furn builder makes
-			pbase.thing = "Shelf";
+		else if (cat == "carpentry") // fixture carpentry - same Shelf (or Shelving) the furn builder makes
+			pbase.thing = zero.core.Shelf.thing(app.variety);
 		else if (cat == "mirror") // fixture mirror - placed by position/rotation, not wall: 0-3
 			pbase.thing = "Mirror";
 		else if (cat == "waterheater")

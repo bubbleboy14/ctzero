@@ -109,6 +109,19 @@ zero.base.carpentry = {
 			full: false
 		}
 	},
+	// ensembles (see zero.core.Shelving): pieces laid out around the middle of the footprint, at
+	// floor level - x/z offset each piece's middle, y lifts its base. facing +z, like any carpentry
+	entcenter: { // an entertainment center: a low console (doors) for the tv between two tall open
+		// shelving towers (150), a bridge of shelves over the top, flush with them. (the tv: eg
+		// computer "tv" on the console's top, at floor + 47)
+		pieces: [
+			{ variety: "cabinet", x: -50, width: 30, depth: 40, levels: 6, spacing: 30 },
+			{ variety: "cabinet", x: 50, width: 30, depth: 40, levels: 6, spacing: 30 },
+			{ variety: "counter", width: 70, depth: 40, levels: 2, spacing: 22, doors: 2,
+				top: { thickness: 3, overhang: 0 } },
+			{ variety: "cabinet", y: 125, width: 70, depth: 40, levels: 2, spacing: 25 }
+		]
+	},
 	cot: { // a low camp bed: a long frame on short legs (lieable: see vu.clix) - ~190x70cm, ~36cm
 		// high at the counters' scale. long along its z (depth), like any bed: lying turns you
 		// to its yaw, head toward its -z (see Doer.recliners.lie())
