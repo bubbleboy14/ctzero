@@ -129,7 +129,9 @@ zero.core.Appliance.Bulb = CT.Class({
 			kind: "lighting",
 			variety: "point",
 			color: oz.color,
-			intensity: oz.intensity
+			intensity: oz.intensity,
+			distance: oz.distance, // a soft falloff to nothing there (see init()) - and its
+			decay: oz.decay // shadows stop there too, so no hard ring where they did (500)
 		}]);
 	},
 	init: function(opts) {
@@ -140,6 +142,11 @@ zero.core.Appliance.Bulb = CT.Class({
 			color: 0xffffaf,
 			ownCircuit: true,
 			timeout: 0, // for motion detection type setups
+			// reach: fading (decay 2: quadratically) to nothing at distance - softer pools than an
+			// unlimited light (0: no falloff at all - flat, lighting everything it faces). raise the
+			// distance (or the intensity) for a bigger room
+			distance: 600,
+			decay: 2,
 			size: 1, // (diode - see diodeParts())
 			haloOpacity: 0.35,
 			glowDistance: 15
