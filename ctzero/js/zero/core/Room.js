@@ -625,6 +625,24 @@ zero.core.Room = CT.Class({
 		appy.initCircuits(el.circuits);
 		this._electrical.forEach(this.buildAppliances);
 	},
+	// the shell's floor, its own look - shell.floor: { texture, repeat ([x, z]), material } - as
+	// the box's bottom face (a material per face: the shell's on the rest), not a plane laid
+	// over it (which fought the shell's floor, right under it)
+	floorize: function(shelly, fopts) {
+		const zcu = zero.core.util, wall = shelly.material,
+			floor = new THREE["Mesh" + (shelly.opts.matcat || "Phong") + "Material"](CT.merge(fopts.material, {
+				side: THREE.BackSide
+			}));
+		if (fopts.texture) {
+			floor.map = zcu.texture(fopts.texture);
+			if (fopts.repeat) {
+				floor.map.wrapS = floor.map.wrapT = THREE.RepeatWrapping;
+				floor.map.repeat.set(fopts.repeat[0], fopts.repeat[1]);
+			}
+			zcu.texUpOnLoad(floor);
+		}
+		shelly.thring.material = [wall, wall, wall, floor, wall, wall]; // (box faces: +x -x +y -y +z -z)
+	},
 	preassemble: function() {
 		var opts = this.opts, os = opts.shell, oso,
 			d2g = zero.core.util.d2g;
@@ -640,6 +658,8 @@ zero.core.Room = CT.Class({
 			}, os);
 			if (opts.texture && !oso.texture)
 				oso.texture = opts.texture;
+			if (os.floor) // its own floor (see floorize())
+				oso.onbuild = shelly => this.floorize(shelly, os.floor);
 			opts.parts.push(oso);
 			this.hardbounds = new THREE.Box3();
 			var hbmin = this.hardbounds.min,
