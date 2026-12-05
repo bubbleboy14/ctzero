@@ -11,17 +11,28 @@ zero.core.Shelf = CT.Class({
 		(parts || this.opts.parts).push(popts);
 		return popts;
 	},
+	// a part with its own look, not the piece's shared material - material and/or texture
+	own: function(part, material, texture) {
+		if (!material && !texture) return part;
+		delete part.matinstance;
+		material && (part.material = material);
+		texture && (part.texture = texture);
+		return part;
+	},
 	initLegs: function(girth, height, x, y, z) {
+		const l = this.opts.legs; // (their own look: legs.material / legs.texture - eg black posts on a
+		// wood bookshelf, wood legs under a fabric bed - see own())
 		for (let i = 0; i < 4; i++) {
-			this.initPart("leg" + i, "leg", [girth, height, girth], [x, y, z]);
+			this.own(this.initPart("leg" + i, "leg", [girth, height, girth], [x, y, z]), l.material, l.texture);
 			if (i % 2)
 				x *= -1;
 			else
 				z *= -1;
 		}
 	},
-	initSide: function(name, geo, pos, parts) {
-		return this.initPart(name, "side", geo, pos, parts);
+	initSide: function(name, geo, pos, parts) { // (panelMaterial / panelTexture: their own look - eg a bed's wood headboard)
+		const oz = this.opts;
+		return this.own(this.initPart(name, "side", geo, pos, parts), oz.panelMaterial, oz.panelTexture);
 	},
 	initLevel: function(i, voff) {
 		const oz = this.opts, w = oz.width, d = oz.depth, dz = oz.drawers,
