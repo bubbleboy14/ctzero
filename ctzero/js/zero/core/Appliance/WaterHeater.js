@@ -48,6 +48,7 @@ zero.core.Appliance.WaterHeater = CT.Class({
 			color: 0xff0000,
 			position: [0, 48, 41],
 			circuit: this.opts.circuit,
+			diode: true, // (a glowing dot, not a light - see Bulb.diodeParts())
 			subclass: zero.core.Appliance.Bulb
 		});
 	},

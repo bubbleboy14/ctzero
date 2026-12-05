@@ -135,6 +135,7 @@ zero.core.Appliance.Microwave = CT.Class({
 			color: 0xff0000,
 			position: [stripX, h * 0.25, front + 2],
 			circuit: this.opts.circuit,
+			diode: true, // (a glowing dot, not a light - see Bulb.diodeParts())
 			subclass: zero.core.Appliance.Bulb
 		});
 	},

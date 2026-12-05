@@ -83,6 +83,7 @@ zero.core.Appliance.Dryer = CT.Class({
 			color: 0xff0000,
 			position: [0, 46, -12],
 			circuit: this.opts.circuit,
+			diode: true, // (a glowing dot, not a light - see Bulb.diodeParts())
 			subclass: zero.core.Appliance.Bulb
 		});
 	},

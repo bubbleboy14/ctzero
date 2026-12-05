@@ -15,22 +15,31 @@ zero.core.Appliance.Bulb = CT.Class({
 		this._setPower(p);
 	},
 	setIntensity: function() {
-		this.heart.material.opacity = this.power * 0.5;
-		this.light.setIntensity(this.power * this.opts.intensity);
+		const oz = this.opts;
+		if (oz.diode) // (see preassemble())
+			this.halo.material.opacity = this.power ? oz.haloOpacity : 0;
+		else
+			this.heart.material.opacity = this.power * 0.5;
+		if (!this.light) return;
+		this.light.setIntensity(this.power * oz.intensity);
 		this.light.setActive(!!this.power); // off: no lighting, no shadow passes (see Light.setActive())
 	},
 	setColor: function(c) {
 		if (typeof c == "number")
 			c = zero.core.util.int2rgb(c);
 		this.heart.setColor(c);
-		this.light.setColor(c);
+		if (this.opts.diode) {
+			this.heart.material.emissive.setRGB(c.r, c.g, c.b); // (glows - see preassemble())
+			this.halo.setColor(c);
+		}
+		this.light && this.light.setColor(c);
 	},
 	do: function(order) {
 		this.setColor(order);
 	},
 	flicker: function() {
 		var oz = this.opts;
-		if (this.power && !CT.data.random(oz.invariance)) {
+		if (this.power && this.light && !CT.data.random(oz.invariance)) {
 			this.sound("zap");
 			this.light.setIntensity(0);
 			setTimeout(this.setIntensity, CT.data.random(oz.flickRate * 50));
@@ -41,8 +50,46 @@ zero.core.Appliance.Bulb = CT.Class({
 		this.unplug();
 		this.opts.flickRate = 0;
 	},
+	// a diode (opts.diode - eg an appliance's status light): no glass, coil or base, and no
+	// light - a dot that glows at any lighting (emissive), in a soft additive halo, which
+	// looks lit without lighting anything (a dim point light lit the whole room - no reach
+	// limit by default - and cast shadows: six renders a frame). glowLight: true adds a real
+	// light anyway, short-range (glowDistance) and shadowless, to tint what's right around it
+	diodeParts: function() {
+		const oz = this.opts, s = oz.size;
+		return [{
+			name: "heart",
+			sphereGeometry: s,
+			material: {
+				color: oz.color,
+				emissive: oz.color,
+				shininess: 100
+			}
+		}, {
+			name: "halo",
+			sphereGeometry: s * 2.4,
+			material: {
+				color: oz.color,
+				transparent: true,
+				opacity: oz.haloOpacity,
+				blending: THREE.AdditiveBlending,
+				depthWrite: false
+			}
+		}].concat(oz.glowLight ? [{
+			name: "light",
+			thing: "Light",
+			kind: "lighting",
+			variety: "point",
+			color: oz.color,
+			intensity: oz.intensity,
+			distance: oz.glowDistance,
+			shadows: false
+		}] : []);
+	},
 	preassemble: function() {
 		const oz = this.opts;
+		if (oz.diode)
+			return oz.parts = oz.parts.concat(this.diodeParts());
 		oz.parts = oz.parts.concat([{
 			name: "glass",
 			sphereGeometry: 2,
@@ -92,8 +139,13 @@ zero.core.Appliance.Bulb = CT.Class({
 			invariance: 10,
 			color: 0xffffaf,
 			ownCircuit: true,
-			timeout: 0 // for motion detection type setups
+			timeout: 0, // for motion detection type setups
+			size: 1, // (diode - see diodeParts())
+			haloOpacity: 0.35,
+			glowDistance: 15
 		});
+		if (opts.diode)
+			opts.flickRate = 0; // (no flickering status lights)
 		opts.flickRate && setTimeout(this.flicker, opts.flickRate * 1000);
 	}
 }, zero.core.Appliance);

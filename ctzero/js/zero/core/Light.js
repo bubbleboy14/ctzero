@@ -25,10 +25,18 @@ zero.core.Light = CT.Class({
 	build: function() {
 		var oz = this.opts, v = oz.variety, cfg = core.config.ctzero,
 			constructor = v.charAt(0).toUpperCase() + v.slice(1) + "Light";
-		this.thring = this.placer = new THREE[constructor](oz.color, oz.intensity);
+		// distance: a point light's reach (0, the default: unlimited - and r98 doesn't fade it by
+		// distance either, so a dim light faintly lights everything it faces). shadows: false for
+		// none (eg a short-range glow, whose shadows nobody would see - a point light's cost six
+		// renders a frame); with a distance, its shadow camera stops there too (it doesn't by default)
+		this.thring = this.placer = (oz.variety == "point")
+			? new THREE.PointLight(oz.color, oz.intensity, oz.distance, oz.decay)
+			: new THREE[constructor](oz.color, oz.intensity);
 		this.thring.visible = oz.active !== false;
 		if (oz.variety != "ambient") {
-			this.thring.castShadow = cfg.shadows;
+			this.thring.castShadow = cfg.shadows && oz.shadows !== false;
+			if (this.thring.castShadow && oz.distance && this.thring.shadow)
+				this.thring.shadow.camera.far = oz.distance;
 			this.thring.position.set.apply(this.thring.position, oz.position);
 		}
 		(oz.scene || oz.anchor).add(this.thring);
