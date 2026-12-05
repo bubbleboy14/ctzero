@@ -5,18 +5,18 @@ zero.core.Room = CT.Class({
 		objects: 0
 	},
 	_tickers: [],
-	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave"],
+	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave", "oven"],
 	_fixtures: ["gate", "sink", "toilet", "bathtub", "carpentry", "mirror"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
-	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "washer", "dryer", "fridge", "microwave", "toilet", "sink", "bathtub", "carpentry"],
+	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "washer", "dryer", "fridge", "microwave", "oven", "toilet", "sink", "bathtub", "carpentry"],
 	_wallers: ["ramp", "elevator"],
 	_wallerers: ["wall", "gate"],
-	_controllable: ["elevator", "waterheater", "washer", "dryer", "microwave", "toilet", "sink", "bathtub"],
-	_togglable: ["waterheater", "washer", "dryer", "microwave", "toilet", "sink", "bathtub"],
+	_controllable: ["elevator", "waterheater", "washer", "dryer", "microwave", "oven", "toilet", "sink", "bathtub"],
+	_togglable: ["waterheater", "washer", "dryer", "microwave", "oven", "toilet", "sink", "bathtub"],
 	_usable: ["computer"],
-	_openable: ["gate", "washer", "dryer", "fridge", "microwave", "toilet"],
+	_openable: ["gate", "washer", "dryer", "fridge", "microwave", "oven", "toilet"],
 	_interactives: {
 		brittle: ["boulder", "stala"],
 		frozen: ["boulder", "stala"],
