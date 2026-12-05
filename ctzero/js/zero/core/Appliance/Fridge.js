@@ -8,7 +8,11 @@ zero.core.Appliance.Fridge = CT.Class({
 	setPower: function(p) {
 		this.power = p;
 		this.ambience(p ? "fridge" : null);
-		p || !this.light || this.light.setIntensity(0);
+		p || !this.light || this.lightOff();
+	},
+	lightOff: function() { // (inactive, not just dark: a point light casts shadows even at 0 - see Light.setActive())
+		this.light.setIntensity(0);
+		this.light.setActive(false);
 	},
 	doorTarget: function() {
 		const oz = this.opts, side = oz.hinge == "right" ? 1 : -1, hw = oz.width / 2;
@@ -20,15 +24,19 @@ zero.core.Appliance.Fridge = CT.Class({
 	open: function(cb) {
 		// backslide() calls onboth once when open and again when closed (it auto-closes)
 		let ends = 0;
+		// (no simpleBound() as it swings: bounds taken with the door out included its whole
+		// swing, and you got stuck in it)
 		const onboth = () => {
-			this.simpleBound();
 			if (++ends == 2)
-				this.light.setIntensity(0);
+				this.lightOff();
 		}, target = this.doorTarget();
 		this.sound("swing");
-		this.power && this.light.setIntensity(this.opts.lightIntensity);
+		if (this.power) {
+			this.light.setActive(true);
+			this.light.setIntensity(this.opts.lightIntensity);
+		}
 		this.door.backslide(target, onboth, cb);
-		this.freezer.backslide(target, this.simpleBound);
+		this.freezer && this.freezer.backslide(target);
 	},
 	onremove: function() {
 		this.unambient();
@@ -52,9 +60,12 @@ zero.core.Appliance.Fridge = CT.Class({
 		});
 	},
 	preassemble: function() {
-		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts,
-			w = oz.width, h = oz.height, hh = h / 2, front = oz.depth / 2 - oz.doorThickness,
-			gap = 2, fh = oz.freezerHeight, mainH = h - fh - gap * 2,
+		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts;
+		// (fallbacks here, not init() defaults - those would beat a variety template's, eg "mini")
+		for (const k in zero.core.Appliance.Fridge.dims)
+			(k in oz) || (oz[k] = zero.core.Appliance.Fridge.dims[k]);
+		const w = oz.width, h = oz.height, hh = h / 2, front = oz.depth / 2 - oz.doorThickness,
+			gap = 2, fh = oz.freezerHeight, mainH = h - fh - gap * (fh ? 2 : 1), // (fh 0: no freezer)
 			iw = w - 4, shelves = [];
 		this._doorZ = front + oz.doorThickness / 2;
 		pz.push(CT.merge(oz.cabinet, {
@@ -73,7 +84,7 @@ zero.core.Appliance.Fridge = CT.Class({
 			position: [0, 0, front + 0.1],
 			material: { color: 0xe8eef0, shininess: 20 }
 		}));
-		[-hh + mainH * 0.3, -hh + mainH * 0.6, -hh + mainH + gap].forEach(function(y, i) {
+		[-hh + mainH * 0.3, -hh + mainH * 0.6].concat(fh ? [-hh + mainH + gap] : []).forEach(function(y, i) {
 			shelves.push({
 				name: "shelf" + i,
 				boxGeometry: [iw, 1.5, 2],
@@ -83,7 +94,7 @@ zero.core.Appliance.Fridge = CT.Class({
 		});
 		shelves.forEach(s => pz.push(s));
 		pz.push(this.doorPart("door", mainH, -hh + gap + mainH / 2));
-		pz.push(this.doorPart("freezer", fh, hh - gap - fh / 2));
+		fh && pz.push(this.doorPart("freezer", fh, hh - gap - fh / 2));
 		pz.push({
 			name: "light",
 			thing: "Light",
@@ -91,6 +102,7 @@ zero.core.Appliance.Fridge = CT.Class({
 			variety: "point",
 			color: 0xeef6ff,
 			intensity: 0,
+			active: false, // (till the door opens - see open())
 			position: [0, mainH * 0.4, front + 6]
 		});
 	},
@@ -99,13 +111,17 @@ zero.core.Appliance.Fridge = CT.Class({
 			ambon: false,
 			ambients: ["fridge"],
 			audroot: "zero.core.Appliance",
-			hinge: "left",
-			width: 66,
-			height: 170,
-			depth: 65,
-			doorThickness: 5,
-			freezerHeight: 48,
-			lightIntensity: 0.15
+			hinge: "left"
 		}, this.opts);
 	}
 }, zero.core.Appliance);
+
+// (see preassemble()) - freezerHeight 0: one door, no freezer (eg the "mini" variety)
+zero.core.Appliance.Fridge.dims = {
+	width: 66,
+	height: 170,
+	depth: 65,
+	doorThickness: 5,
+	freezerHeight: 48,
+	lightIntensity: 0.15
+};

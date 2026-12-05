@@ -93,6 +93,18 @@ zero.base.carpentry = {
 			full: false
 		}
 	},
+	cot: { // a low camp bed: a long frame on short legs (lieable: see vu.clix) - ~190x70cm, ~36cm
+		// high at the counters' scale. long along its z (depth), like any bed: lying turns you
+		// to its yaw, head toward its -z (see Doer.recliners.lie())
+		lieable: true,
+		width: 60,
+		depth: 165,
+		thickness: 2,
+		legs: {
+			length: 30,
+			width: 3
+		}
+	},
 	bookshelf: {
 		sittable: false,
 		width: 120,
