@@ -122,6 +122,89 @@ zero.base.carpentry = {
 			{ variety: "cabinet", y: 125, width: 70, depth: 40, levels: 2, spacing: 25 }
 		]
 	},
+	bed: { // a double (~140x200cm at the counters' scale): a mattress on short legs, a padded
+		// headboard at its -z end (where lying puts your head - see Doer.recliners.lie()).
+		// mattress top ~35 up, headboard ~75
+		lieable: true,
+		width: 120,
+		depth: 174,
+		spacing: 50,
+		thickness: 20,
+		panel: 6,
+		back: "tall",
+		legs: {
+			length: 25,
+			width: 6,
+			full: false
+		}
+	},
+	nightstand: { // a little bedside cabinet: a drawer over a shelf, ~52 tall
+		sittable: false,
+		width: 40,
+		depth: 35,
+		levels: 2,
+		spacing: 22,
+		thickness: 2,
+		sides: "tall",
+		back: true,
+		drawers: 1,
+		top: {
+			thickness: 2
+		},
+		legs: {
+			length: 8,
+			width: 3,
+			full: false
+		}
+	},
+	dresser: { // three drawers, ~81 tall (with its top)
+		sittable: false,
+		width: 100,
+		depth: 45,
+		levels: 3,
+		spacing: 25,
+		thickness: 2,
+		sides: "tall",
+		back: true,
+		drawers: 3,
+		top: {
+			thickness: 3
+		},
+		legs: {
+			length: 6,
+			width: 4,
+			full: false
+		}
+	},
+	wardrobe: { // a tall, two-door closet cabinet - 180 tall, no legs
+		sittable: false,
+		width: 90,
+		depth: 55,
+		levels: 2,
+		spacing: 90,
+		thickness: 2,
+		sides: "tall",
+		back: true,
+		doors: 2,
+		handles: "top",
+		top: {
+			thickness: 2
+		},
+		legs: {
+			length: 0,
+			full: false
+		}
+	},
+	entcenterwide: { // a wider entertainment center (210, vs 140): 130 console and bridge, 40
+		// towers - room for a big tv (eg computer "widescreen", on the console's top at floor + 47)
+		pieces: [
+			{ variety: "cabinet", x: -85, width: 40, depth: 40, levels: 6, spacing: 30 },
+			{ variety: "cabinet", x: 85, width: 40, depth: 40, levels: 6, spacing: 30 },
+			{ variety: "counter", width: 130, depth: 40, levels: 2, spacing: 22, doors: 2,
+				top: { thickness: 3, overhang: 0 } },
+			{ variety: "cabinet", y: 125, width: 130, depth: 40, levels: 2, spacing: 25 }
+		]
+	},
 	cot: { // a low camp bed: a long frame on short legs (lieable: see vu.clix) - ~190x70cm, ~36cm
 		// high at the counters' scale. long along its z (depth), like any bed: lying turns you
 		// to its yaw, head toward its -z (see Doer.recliners.lie())

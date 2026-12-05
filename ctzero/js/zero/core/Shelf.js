@@ -96,9 +96,15 @@ zero.core.Shelf = CT.Class({
 		this.drawers.push(popts.name);
 		outer = this.initSide("outer", [oz.width, oz.spacing, t],
 			[0, oz.spacing / 2, oz.depth / 2], popts.parts);
-		outer.parts = [];
-		this.initPart("handle", "attachment",
-			[oz.width / 4, t, t], [0, 0, t], outer.parts);
+		// a pull like the doors' handles (see initDoors()) - brushed steel, standing off the
+		// front (in the drawer's own material, it all but vanished) - but lying across it
+		outer.parts = [{
+			name: "handle",
+			kind: "attachment",
+			boxGeometry: [Math.min(20, oz.width / 4), 1.5, 1.5],
+			position: [0, 0, t / 2 + 1],
+			material: { color: 0xaaaaaa, shininess: 100 }
+		}];
 	},
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts, tx = oz.texture,
