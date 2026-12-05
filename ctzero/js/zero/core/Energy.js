@@ -9,8 +9,22 @@ zero.core.Energy = CT.Class({
 	setMult: function(variety, val) {
 		this._.mults[variety] = val;
 	},
+	// named scales on a prop, on top of its mult - each its own, so they stack, and come and go
+	// without stepping on each other (eg "frozen": a boss's ice orb slowing you - see
+	// vu.game.Player.freeze() - while exert() keeps setting the k mult). null removes one
+	setScale: function(prop, name, val) {
+		const sz = this.scales = this.scales || {}, pz = sz[prop] = sz[prop] || {};
+		if (val == null)
+			delete pz[name];
+		else
+			pz[name] = val;
+	},
 	set: function(prop, val) {
-		this[prop] = val * this._.mults[prop];
+		const pz = this.scales && this.scales[prop];
+		let k = val * this._.mults[prop], n;
+		for (n in pz)
+			k *= pz[n];
+		this[prop] = k;
 	},
 	reset: function(prop, mult) {
 		this.set(prop, this.opts[prop] * (mult || 1));
