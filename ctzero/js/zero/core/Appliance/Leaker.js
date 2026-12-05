@@ -7,7 +7,14 @@ zero.core.Appliance.Leaker = CT.Class({
 		this.dripper = setTimeout(this.drip,
 			droz.rate + CT.data.random(droz.rate, true));
 	},
+	// no dripping (and no puddle) if this one's opts.leaky is false, or its room's (its
+	// environment's) leaks is - eg a fancy place, where the plumbing works
+	leaks: function() {
+		const r = zero.core.current.room;
+		return this.opts.leaky !== false && !(r && r.opts.leaks === false);
+	},
 	onready: function() {
+		if (!this.leaks()) return;
 		const p = this.position(), r = zero.core.current.room;
 		this.puddle = r.addObject(CT.merge(this.opts.puddle, {
 			thing: "Puddle",
