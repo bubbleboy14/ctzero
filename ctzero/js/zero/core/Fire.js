@@ -11,7 +11,7 @@ zero.core.Fire = CT.Class({
 		if (!this.glow || zero.core.camera.visible(this.glow))
 			for (variety of this.tickerz)
 				this[variety] && this[variety].tick(dts);
-		this.light && this.light.setIntensity((this.flick ? 0.4 : 0.5) + this.flicker[(this.foff + zcu.ticker) % 60]);
+		this.light && this.light.setIntensity(oz.lightIntensity * ((this.flick ? 0.4 : 0.5) + this.flicker[(this.foff + zcu.ticker) % 60]));
 		this.tickPos();
 		oz.faceUp && this.group.rotation.setFromQuaternion(oz.scene.getWorldQuaternion(zcu._quatter).inverse());
 		if (oz.burnRate) {
@@ -147,8 +147,13 @@ zero.core.Fire = CT.Class({
 			thing: "Light",
 			kind: "lighting",
 			variety: "point",
-			color: 0xffaaaa,
-			intensity: oz.lightIntensity
+			color: oz.lightColor,
+			intensity: oz.lightIntensity,
+			// a warm pool, fading (decay 2: quadratically) to nothing at its reach - not an
+			// unlimited light, flatly lighting every wall it faces. its shadows stop there too
+			distance: this.lightReach(),
+			decay: oz.lightDecay,
+			shadows: oz.lightShadows
 		});
 		oz.moths && oz.parts.push({
 			within: oz.glow && "glow" || this,
@@ -158,6 +163,15 @@ zero.core.Fire = CT.Class({
 			collection: "fire",
 			subclass: zero.core.Fauna.Menagerie
 		});
+	},
+	// lightDistance, or (by default) lightRange scaled by the fire's size (opts.scale - the
+	// biggest dimension): a candle's (0.1) reaches ~30, a torch's (0.5) ~150, a full fire's 300.
+	// (lights don't scale with what they're in - a light's distance is in world units)
+	lightReach: function() {
+		const oz = this.opts, s = oz.scale;
+		if (oz.lightDistance)
+			return oz.lightDistance;
+		return oz.lightRange * (Array.isArray(s) ? Math.max(...s.map(Math.abs)) : (s || 1));
 	},
 	flickeroo: function() {
 		this.flick = !this.flick;
@@ -178,7 +192,12 @@ zero.core.Fire = CT.Class({
 			flicker: true,
 			quenched: false,
 			loudIgnite: false,
-			lightIntensity: 1,
+			lightColor: 0xff8a3c, // warm orange (~1800K firelight) - was a pale pink (0xffaaaa)
+			lightIntensity: 1.3, // (scales the flicker - see tick(). up a bit: it fades with distance now)
+			lightDistance: null, // (see lightReach())
+			lightRange: 300,
+			lightDecay: 2,
+			lightShadows: true,
 			burnRate: 0,
 			fuel: 1000,
 			ambients: ["crackle"]
