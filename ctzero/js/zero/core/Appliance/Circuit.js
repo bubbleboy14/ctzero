@@ -15,7 +15,7 @@ zero.core.Appliance.Circuit = CT.Class({
 			this.appliances[aname].setPower(p);
 	},
 	plug: function(appliance) {
-		appliance.setPower(this.power);
+		appliance.setPower(this.isOn ? this.power : 0); // (switched off: see flip())
 		this.appliances[appliance.name] = appliance;
 	},
 	unplug: function(appliance) {

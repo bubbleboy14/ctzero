@@ -17,6 +17,7 @@ zero.core.Appliance.Bulb = CT.Class({
 	setIntensity: function() {
 		this.heart.material.opacity = this.power * 0.5;
 		this.light.setIntensity(this.power * this.opts.intensity);
+		this.light.setActive(!!this.power); // off: no lighting, no shadow passes (see Light.setActive())
 	},
 	setColor: function(c) {
 		if (typeof c == "number")

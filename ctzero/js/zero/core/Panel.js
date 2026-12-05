@@ -184,10 +184,15 @@ PAN.Flipper = CT.Class({
 		this.adjust("rotation", "x", this._off ? P4 : -P4);
 		appy.circuit(oz.circuit).flip(!this._off, oz.panel.power);
 	},
+	onready: function() { // starting off (opts.off)? switch its circuit off to match
+		const oz = this.opts;
+		this._off && zero.core.Appliance.circuit(oz.circuit).flip(false, oz.panel.power);
+	},
 	init: function(opts) {
+		this._off = !!(opts.off || this.opts.off);
 		this.opts = CT.merge(opts, {
 			circuit: "default",
-			rotation: [-P4, 0, 0]
+			rotation: [this._off ? P4 : -P4, 0, 0]
 		}, this.opts);
 	}
 }, zero.core.Thing);
