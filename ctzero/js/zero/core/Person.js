@@ -519,7 +519,8 @@ zero.core.Person = CT.Class({
 		}
 	},
 	setCrawling: function() {
-		var bod = this.body, crawling = zero.core.current.controls.crawling();
+		var bod = this.body, controls = zero.core.current.controls,
+			crawling = controls && controls.crawling();
 		if (bod.crawling == crawling) return;
 		bod.crawling = crawling;
 		if (crawling)

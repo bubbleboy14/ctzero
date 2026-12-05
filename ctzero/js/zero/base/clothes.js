@@ -251,6 +251,53 @@ zero.base.clothes = {
 				}
 			}]
 		},
+		// the slipcloak, dissolving - green, translucent, glowing a little. (a boss's acid orb drops
+		// one on you - see vu.game.Boss.Orb.acidcloak(): it burns until you shake it off)
+		acidcloak: {
+			boxGeometry: true,
+			scale: [22, 44, 22],
+			position: [0, -15, 0],
+			material: {
+				transparent: true,
+				opacity: 0,
+				color: "#ff0000"
+			},
+			rigids: ["weight"],
+			onlyTex: ["cloak"],
+			parts: [{
+				name: "weight",
+				friction: 1000,
+				sphereGeometry: 0.25,
+				position: [0, 0.6, 0],
+				material: {
+					transparent: true,
+					opacity: 0,
+					color: "#ff0000"
+				}
+			}, {
+				thing: "Cloth",
+				name: "cloak",
+				height: 108,
+				width: 108,
+				segLen: 12,
+				flatDim: "y",
+				// it clings: the middle 2x2 of its 10x10 nodes are pinned on top of the head (it
+				// drapes over you like a sheet) - till you've shaken it loose (see ammo.unpin())
+				pinned: true,
+				anchorPoints: [44, 45, 54, 55],
+				displacement: { x: 0, y: 42, z: 0 }, // (the pins: just over the head's collider)
+				tweaks: {
+					kDF: 1
+				},
+				material: {
+					color: 0x66ff22,
+					emissive: 0x153a05,
+					transparent: true,
+					opacity: 0.75,
+					side: THREE.DoubleSide
+				}
+			}]
+		},
 		fznpak: {
 			fzreen: "fzreen",
 			parts: [{

@@ -811,9 +811,10 @@ zero.core.ammo = {
 		const ammo = zero.core.ammo, ud = cloth.thring.userData, sb = ud.physicsBody,
 			nodes = sb.get_m_nodes(), coz = cloth.opts, row = coz.numSegsZ + 1, pz = ud.pins = [],
 			add = (i, f) => {
-				const x = nodes.at(i).get_m_x(), w = new THREE.Vector3(x.x(), x.y(), x.z());
+				const n = nodes.at(i), x = n.get_m_x(), w = new THREE.Vector3(x.x(), x.y(), x.z()),
+					im = n.get_m_im(); // (its inverse mass - see unpin())
 				sb.setMass(i, 0);
-				pz.push({ i: i, frame: f, local: w.clone().applyMatrix4(new THREE.Matrix4().getInverse(f.matrixWorld)), from: w.clone(), to: w });
+				pz.push({ i: i, im: im, frame: f, local: w.clone().applyMatrix4(new THREE.Matrix4().getInverse(f.matrixWorld)), from: w.clone(), to: w });
 			};
 		anx.forEach(i => add(i, frame));
 		for (const ep of (coz.extraPins || [])) {
@@ -827,6 +828,14 @@ zero.core.ammo = {
 			f == frame || ammo.kineBody(f, coz.anchorFriction, true);
 			pp.nodes.forEach(i => add(i, f));
 		}
+	},
+	// let go of all of a cloth's pins (see pin()) - eg an acid cloak, shaken loose: its nodes get
+	// their mass back and fall with the rest
+	unpin: function(cloth) {
+		const ud = cloth.thring.userData, sb = ud.physicsBody, pz = ud.pins;
+		if (!sb || !pz) return;
+		pz.forEach(p => p.im && sb.setMass(p.i, 1 / p.im));
+		delete ud.pins;
 	},
 	softBody: function(cloth, anchor, anchorPoints, afriction) {
 		const ammo = zero.core.ammo, _ = ammo._, consts = _.consts, coz = cloth.opts,
