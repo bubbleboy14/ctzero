@@ -879,8 +879,11 @@ zero.core.util = {
 
 zero.core.util.Loader = CT.Class({
 	CLASSNAME: "zero.core.util.Loader",
+	// models (FBX) are loaded and parsed once per stripset, then cloned for each user (see
+	// clone()) - sharing geometry, materials, textures. (eg a scene's monsters: one wolf model,
+	// not one per wolf)
 	share: function(kind) {
-		return false;//kind == "FBXLoader";
+		return kind == "FBXLoader";
 	},
 	loader: function(kind) {
 		if (!this.loaders[kind])
@@ -912,8 +915,27 @@ zero.core.util.Loader = CT.Class({
 	},
 	clone: function(stripset, cb) {
 		this.log("cloning", stripset);
-		cb(this.mods[stripset].clone(true)); // not working :(
-//		cb(THREE.SkeletonUtils.clone(this.mods[stripset]));
+		cb(this.skinClone(this.mods[stripset]));
+	},
+	// a copy that animates on its own: Object3D.clone(true) copies the hierarchy (sharing
+	// geometries and materials), but a SkinnedMesh copy is still bound to the ORIGINAL's
+	// skeleton (bones) - so its mixer moved nothing of its own. rebind each to its own copies
+	// of the bones (as three's SkeletonUtils.clone() does - not in our libs), and pass along the
+	// animation clips (shareable - Object3D.copy() doesn't copy them)
+	skinClone: function(source) {
+		const clone = source.clone(true), twin = new Map(),
+			pair = (a, b) => {
+				twin.set(a, b);
+				a.children.forEach((c, i) => pair(c, b.children[i]));
+			};
+		pair(source, clone);
+		twin.forEach(function(b, a) {
+			if (!a.isSkinnedMesh) return;
+			b.bind(new THREE.Skeleton(a.skeleton.bones.map(bone => twin.get(bone)),
+				a.skeleton.boneInverses), a.bindMatrix);
+		});
+		clone.animations = source.animations;
+		return clone;
 	},
 	init: function() {
 		this.cbs = {};
