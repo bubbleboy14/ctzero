@@ -37,6 +37,7 @@ zero.core.Appliance.Microwave = CT.Class({
 		const oz = this.opts, lit = this.power && (this._on || this._open);
 		this.diode.setColor(this.power ? (this._on ? 0x00ff00 : 0xff0000) : 0x000000);
 		this.light.setIntensity(lit ? oz.lightIntensity : 0);
+		this.light.setActive(!!lit); // (dark isn't enough: a point light casts shadows even at 0 - see Light.setActive())
 		this.door.window.setColor(zero.core.util.int2rgb(this.power && this._on ? oz.glowColor : oz.windowColor));
 		this.ambience(this.power && this._on ? "microwave" : null);
 	},
@@ -93,6 +94,7 @@ zero.core.Appliance.Microwave = CT.Class({
 			variety: "point",
 			color: 0xfff2c8,
 			intensity: 0,
+			active: false, // (till it's lit - see setMode())
 			position: [this._doorX, h * 0.2, front + 4]
 		});
 		pz.push(CT.merge(oz.door, {
