@@ -3,7 +3,7 @@ zero.core.Appliance.Oven = CT.Class({
 	// a range: an oven below, a cooktop with four burners on top. front faces local +z;
 	// position is the cabinet's center, so set y to floor + height / 2 - the cooktop sits on
 	// top of that (topThickness - eg 5 for a counter-height 85 with an 80 body). fuel:
-	// "gas" (default - a lit burner is a ring of flickering blue flames) or "electric" (coils
+	// "gas" (default - a lit burner is a burner-style zero.core.Fire: blue flames) or "electric" (coils
 	// that glow red). front panel: "burners" (all four, on/off) and "bake" buttons. the oven
 	// door hinges at its bottom and drops open (auto-closes, like the others); its window
 	// glows while baking, and the interior light's on while baking or open (if powered).
@@ -28,12 +28,8 @@ zero.core.Appliance.Oven = CT.Class({
 		if (!this.isReady()) return;
 		const oz = this.opts, on = this.power && this._burners, baking = this.power && this._baking,
 			lit = this.power && (this._baking || this._open), gas = oz.fuel == "gas";
-		this.burners().forEach(b => gas ? b.flames.forEach(f => f[on ? "show" : "hide"]())
+		this.burners().forEach(b => gas ? (b.fire.isReady() && b.fire[on ? "ignite" : "quench"]())
 			: b.coils.forEach(c => this.glow(c, on ? oz.coilGlow : oz.coilColor, on)));
-		if (gas && on != !!this._flickering) {
-			this._flickering = on;
-			on ? this.regTicker() : this.unregTicker();
-		}
 		this.glow(this.door.window, baking ? oz.bakeGlow : oz.windowColor, baking);
 		this.light.setIntensity(lit ? oz.lightIntensity : 0);
 		this.light.setActive(!!lit); // (dark isn't enough: a point light casts shadows even at 0 - see Light.setActive())
@@ -47,16 +43,9 @@ zero.core.Appliance.Oven = CT.Class({
 	burners: function() {
 		return [0, 1, 2, 3].map(i => {
 			const b = this["burner" + i];
-			b.flames = b.flames || Object.keys(b.flame || {}).map(n => b[n]);
 			b.coils = b.coils || Object.keys(b.coil || {}).map(n => b[n]);
 			return b;
 		});
-	},
-	tick: function() { // (gas, burning) flickering flames
-		let b, f;
-		for (b of this.burners())
-			for (f of b.flames)
-				f.placer.scale.y = 0.75 + Math.random() * 0.5;
 	},
 	open: function(cb) {
 		// backslide() calls onboth once when open and again when closed (it auto-closes).
@@ -77,7 +66,6 @@ zero.core.Appliance.Oven = CT.Class({
 		}, onboth, cb);
 	},
 	onremove: function() {
-		this._flickering && this.unregTicker();
 		this.unplug();
 	},
 	burnerParts: function(i) {
@@ -97,19 +85,20 @@ zero.core.Appliance.Oven = CT.Class({
 				position: [0, 0.6, 0],
 				material: { color: 0x222222, shininess: 60 }
 			});
-			for (let j = 0; j < oz.flameCount; j++) {
-				const a = 2 * Math.PI * j / oz.flameCount, fr = r * 0.42;
-				parts.push({
-					name: "flame" + j,
-					kind: "flame",
-					coneGeometry: 0.5,
-					geomult: 3,
-					position: [fr * Math.cos(a), 1.9, fr * Math.sin(a)],
-					rotation: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5], // leaning out
-					invisible: true,
-					material: { color: oz.flameColor, emissive: oz.flameColor, transparent: true, opacity: 0.75 }
-				});
-			}
+			parts.push(CT.merge(oz.flame || {}, { // (see zero.core.Fire.styles.burner)
+				thing: "Fire",
+				name: "fire",
+				style: "burner",
+				quenched: true,
+				regTick: true,
+				position: [0, 1.5, 0],
+				scale: [oz.flameScale, oz.flameScale, oz.flameScale],
+				// one burner lights the cooktop (and whoever's at it) for all four - shadowless
+				light: i == 0,
+				lightDistance: oz.flameLightDistance,
+				lightIntensity: oz.flameLightIntensity,
+				lightShadows: false
+			}));
 		} else {
 			[1, 0.6, 0.25].forEach((k, j) => parts.push({ // concentric rings - a coil, near enough
 				name: "coil" + j,
@@ -212,8 +201,10 @@ zero.core.Appliance.Oven.dims = {
 	topBack: 0,
 	topOverhang: 0,
 	burnerRadius: 7,
-	flameCount: 10,
-	flameColor: 0x3a6bff,
+	flame: null, // (opts for the burners' Fires - eg { flameColor }; see zero.core.Fire)
+	flameScale: 1, // (the burner style's ring - its flameRadius/flameSize - is sized for these burners)
+	flameLightDistance: 120,
+	flameLightIntensity: 1.6, // (one light for all four - brighter than a lone gas flame's)
 	coilColor: 0x1a1414,
 	coilGlow: 0xff3010,
 	windowColor: 0x111111,

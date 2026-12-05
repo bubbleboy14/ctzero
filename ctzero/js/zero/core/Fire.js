@@ -11,13 +11,14 @@ zero.core.Fire = CT.Class({
 		if (!this.glow || zero.core.camera.visible(this.glow))
 			for (variety of this.tickerz)
 				this[variety] && this[variety].tick(dts);
+		this.jets && this.jets.forEach(j => j.placer.scale.y = 0.75 + Math.random() * 0.5); // (ring flames - see ring())
 		this.light && this.light.setIntensity(oz.lightIntensity * ((this.flick ? 0.4 : 0.5) + this.flicker[(this.foff + zcu.ticker) % 60]));
 		this.tickPos();
 		oz.faceUp && this.group.rotation.setFromQuaternion(oz.scene.getWorldQuaternion(zcu._quatter).inverse());
 		if (oz.burnRate) {
-			this.fuel -= oz.burnRate * dts;
-			this.burner && this.burner(this.fuel / oz.fuel);
-			if (this.fuel < 0) {
+			this.supply -= oz.burnRate * dts;
+			this.burner && this.burner(this.supply / oz.supply);
+			if (this.supply < 0) {
 				this.log("ran out of fuel!");
 				this.quench();
 			}
@@ -33,12 +34,12 @@ zero.core.Fire = CT.Class({
 	ignite: function() {
 		if (this.opts.loudIgnite)
 			this.sfx(zero.core.Fire.audio.lighter);
-		this._audio.volume = 0.1;
+		this._audio && (this._audio.volume = 0.1); // (a gas fire has no crackle - see fuels)
 		this.quenched = false;
 		this.show();
 	},
 	quench: function() {
-		this._audio.volume = 0;
+		this._audio && (this._audio.volume = 0);
 		this.quenched = true;
 		this.hide();
 	},
@@ -57,14 +58,16 @@ zero.core.Fire = CT.Class({
 	},
 	preassemble: function() {
 		var oz = this.opts, variety;
-		oz.flames && oz.parts.push({
+		if (oz.flames && oz.flameForm == "ring")
+			this.ring();
+		else oz.flames && oz.parts.push({
 			name: "flames",
 			kind: "tentacles",
 			thing: "Hair",
-			density: 4,
-			coverage: [0.5, 0.5],
+			density: oz.flameDensity,
+			coverage: oz.flameCoverage,
 			position: [0, 0, 0],
-			strand: {
+			strand: CT.merge(oz.flameStrand, {
 				pendmap: "Phong",
 				girth: 6,
 				length: 6,
@@ -74,11 +77,12 @@ zero.core.Fire = CT.Class({
 				flex: Math.PI / 8,
 				taper: [0.6, 0.9, 0.6],
 				material: {
-					opacity: 0.4,
-					color: 0xff0000,
+					opacity: oz.flameOpacity,
+					color: oz.flameColor,
+					emissive: oz.flameGlow ? oz.flameColor : 0x000000,
 					transparent: true
 				}
-			}
+			})
 		});
 		for (variety of ["sparks", "smoke"]) {
 			oz[variety] && oz.parts.push({
@@ -173,13 +177,55 @@ zero.core.Fire = CT.Class({
 			return oz.lightDistance;
 		return oz.lightRange * (Array.isArray(s) ? Math.max(...s.map(Math.abs)) : (s || 1));
 	},
+	// flameForm "ring" (eg a gas burner): flameCount small cones in a ring of flameRadius,
+	// leaning out, flickering in height (see tick()) - a gas jet's flames, not a campfire's
+	// tendrils. their bases sit at the fire's origin
+	ring: function() {
+		const oz = this.opts, n = oz.flameCount, r = oz.flameRadius, sz = oz.flameSize;
+		for (let i = 0; i < n; i++) {
+			const a = 2 * Math.PI * i / n;
+			oz.parts.push({
+				name: "jet" + i,
+				kind: "jet",
+				coneGeometry: sz,
+				geomult: 3,
+				position: [r * Math.cos(a), sz * 1.5, r * Math.sin(a)],
+				rotation: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5], // leaning out
+				material: {
+					color: oz.flameColor,
+					emissive: oz.flameGlow ? oz.flameColor : 0x000000,
+					transparent: true,
+					opacity: oz.flameOpacity
+				}
+			});
+		}
+	},
+	postassemble: function() {
+		this.jets = this.jet && Object.values(this.jet);
+	},
 	flickeroo: function() {
 		this.flick = !this.flick;
 		this.flickerer = setTimeout(this.flickeroo, 100 + CT.data.random(500));
 	},
 	init: function(opts) {
-		this.opts = opts = CT.merge(opts, {
+		// precedence: these opts, then their style's preset, then its fuel's (see Fire.styles,
+		// Fire.fuels), then the defaults below
+		const zcf = zero.core.Fire, style = zcf.styles[opts.style || this.opts.style || "campfire"] || {},
+			fuel = zcf.fuels[opts.fuel || this.opts.fuel || style.fuel || "wood"] || {};
+		this.opts = opts = CT.merge(opts, style, fuel, {
 			state: "plasma",
+			style: "campfire",
+			fuel: "wood",
+			flameColor: 0xff0000,
+			flameOpacity: 0.4,
+			flameGlow: false, // (emissive - glows at any lighting)
+			flameDensity: 4,
+			flameCoverage: [0.5, 0.5],
+			flameStrand: {}, // (overrides for the flames' strands - eg girth, length, wiggle)
+			flameForm: "tendrils", // |ring (see ring())
+			flameCount: 10, // (ring)
+			flameRadius: 3,
+			flameSize: 0.5,
 			flames: true,
 			sparks: true,
 			smoke: true,
@@ -199,11 +245,11 @@ zero.core.Fire = CT.Class({
 			lightDecay: 2,
 			lightShadows: true,
 			burnRate: 0,
-			fuel: 1000,
+			supply: 1000, // (burnRate eats it - see tick())
 			ambients: ["crackle"]
 		}, this.opts);
 		this.quenched = opts.quenched;
-		this.fuel = opts.fuel;
+		this.supply = opts.supply;
 		if (opts.light) {
 			this.flicker = zero.core.trig.segs(60, 0.05);
 			this.foff = CT.data.random(60);
@@ -212,3 +258,42 @@ zero.core.Fire = CT.Class({
 			this.flickerer = setTimeout(this.flickeroo);
 	}
 }, zero.core.Thing);
+
+// what's burning - the fire's physical character (colors, sparks/smoke, sound)
+zero.core.Fire.fuels = {
+	wood: {
+		flameColor: 0xff0000,
+		lightColor: 0xff8a3c, // warm orange (~1800K firelight)
+		sparks: true,
+		smoke: true,
+		ambients: ["crackle"]
+	},
+	gas: { // clean blue flames - no sparks, smoke or crackle; a dim, cool light
+		flameColor: 0x3a6bff,
+		flameOpacity: 0.7,
+		flameGlow: true,
+		lightColor: 0x5a7dff,
+		lightIntensity: 0.8,
+		sparks: false,
+		smoke: false,
+		ambients: []
+	}
+};
+
+// the fire's shape - its fuel (default), and which parts it has
+zero.core.Fire.styles = {
+	campfire: {
+		fuel: "wood"
+	},
+	burner: { // a stove burner: a ring of small leaning jets (see ring()) - none of a
+		// campfire's extras (shine, heart, tips, glow, moths)
+		fuel: "gas",
+		flameForm: "ring",
+		flametips: false,
+		shine: false,
+		heart: false,
+		glow: false,
+		moths: false,
+		flicker: false
+	}
+};
