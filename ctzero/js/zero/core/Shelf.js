@@ -292,6 +292,9 @@ zero.core.Shelf = CT.Class({
 	getCompartment: function(compartment) {
 		return this[compartment] || this.lid || (this.drawers[0] && this[this.drawers[0]]);
 	},
+	stock: function() { // (its items - see zero.core.Item.home())
+		return this.opts.items;
+	},
 	placeItem: function(item, i) {
 		const oz = this.opts;
 		if (typeof i != "number") {

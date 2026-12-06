@@ -41,52 +41,67 @@ zero.core.Appliance.Microwave = CT.Class({
 		this.door.window.setColor(zero.core.util.int2rgb(this.power && this._on ? oz.glowColor : oz.windowColor));
 		this.ambience(this.power && this._on ? "microwave" : null);
 	},
+	// (held open while you're at it - see Appliance.swing())
 	open: function(cb) {
-		// backslide() calls onboth once when open and again when closed (it auto-closes)
-		let ends = 0;
-		const oz = this.opts, hw = oz.doorWidth / 2, onboth = () => {
-			this.simpleBound();
-			if (++ends == 2) {
-				this._open = false;
-				this.setMode();
-			}
-		};
-		this.stop(true);
-		this._open = true;
-		this.setMode();
-		this.sound("swing");
-		this.door.backslide({
+		const oz = this.opts, hw = oz.doorWidth / 2;
+		if (!this.door._swinging) {
+			this.stop(true);
+			this._open = true;
+			this.setMode();
+			this.sound("swing");
+		}
+		this.swing(this.door, {
 			position: { x: this._doorX - hw, z: this._doorZ + hw },
 			rotation: { y: -Math.PI / 2 }
-		}, onboth, cb);
+		}, () => {
+			this.simpleBound();
+			cb && cb();
+		}, () => {
+			this.simpleBound();
+			this._open = false;
+			this.setMode();
+		});
 	},
 	onremove: function() {
+		this.unstow();
 		clearTimeout(this.timer);
 		this.unambient();
 		this.unplug();
 	},
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts,
-			w = oz.width, h = oz.height, dt = oz.doorThickness,
-			front = oz.depth / 2 - dt, dw = oz.doorWidth, dh = h - 4,
+			shad = { castShadow: roz.shadows, receiveShadow: roz.shadows },
+			w = oz.width, h = oz.height, d = oz.depth, dt = oz.doorThickness, t = oz.wall,
+			front = d / 2 - dt, dw = oz.doorWidth, dh = h - 4,
 			stripW = w - dw - 4, stripX = w / 2 - stripW / 2 - 1;
 		this._doorX = -w / 2 + 2 + dw / 2;
 		this._doorZ = front + dt / 2;
-		pz.push(CT.merge(oz.cabinet, {
-			name: "cabinet",
-			boxGeometry: [w, h, oz.depth - dt],
-			position: [0, 0, -dt / 2],
-			castShadow: roz.shadows,
-			receiveShadow: roz.shadows
+		// the cavity, behind the door: x +-cw/2 around the door's middle, y +-ch/2, z zb to front
+		const cw = dw - 4, ch = h - 2 * t, zb = -d / 2 + t, cd = front - zb, cz = (zb + front) / 2,
+			cl = this._doorX - cw / 2, cr = this._doorX + cw / 2,
+			cab = (name, geo, pos) => pz.push(CT.merge(oz.cabinet, { name: name, kind: "cabinet",
+				boxGeometry: geo, position: pos }, shad));
+		// the cabinet: a shell around it - a left wall, a solid right section (behind the controls),
+		// a back, a floor and a ceiling - open in front (behind the door)
+		cab("left", [cl + w / 2, h, d - dt], [(cl - w / 2) / 2, 0, -dt / 2]);
+		cab("right", [w / 2 - cr, h, d - dt], [(cr + w / 2) / 2, 0, -dt / 2]);
+		cab("back", [cw, h, t], [this._doorX, 0, -(d - t) / 2]);
+		cab("under", [cw, t, cd], [this._doorX, (t - h) / 2, cz]);
+		cab("over", [cw, t, cd], [this._doorX, (h - t) / 2, cz]);
+		pz.push(CT.merge(oz.interior, { // (inside-out, like the oven's lining)
+			name: "lining",
+			boxGeometry: [cw - 0.2, ch - 0.2, cd - 0.2], // (just inside the shell: no z-fighting its walls)
+			position: [this._doorX, 0, cz],
+			material: { color: oz.liningColor, shininess: 10, side: THREE.BackSide }
 		}));
-		// interior - pale cavity panel just in front of the cabinet face, entirely within
-		// the door's closed footprint, so it's hidden until the door opens
-		pz.push(CT.merge(oz.interior, {
-			name: "interior",
-			planeGeometry: [dw - 4, dh - 4],
-			position: [this._doorX, 0, front + 0.1],
-			material: { color: 0xd8d2bc, shininess: 10 }
-		}));
+		pz.push({ // the turntable - a glass plate on the floor
+			name: "turntable",
+			cylinderGeometry: [Math.min(cw, cd) * 0.42, Math.min(cw, cd) * 0.42, 0.6, 24],
+			position: [this._doorX, -ch / 2 + 0.5, cz],
+			material: { color: 0xdde6e8, transparent: true, opacity: 0.5, shininess: 100, depthWrite: false }
+		});
+		// where contents go (see Appliance.stow()): side by side on the turntable
+		this._spots = [[this._doorX - 6, -ch / 2 + 4.8, cz], [this._doorX + 6, -ch / 2 + 4.8, cz]];
 		pz.push({
 			name: "light",
 			thing: "Light",
@@ -95,26 +110,35 @@ zero.core.Appliance.Microwave = CT.Class({
 			color: 0xfff2c8,
 			intensity: 0,
 			active: false, // (till it's lit - see setMode())
-			position: [this._doorX, h * 0.2, front + 4]
+			position: [this._doorX, ch / 2 - 3, cz]
 		});
-		pz.push(CT.merge(oz.door, {
+		// the door: a frame (its look: oz.door) around a see-through window - its food, and its glow
+		// while it runs - set left of center, a handle on the right
+		const ww = dw - 10, wh = dh - 8, wx = -2, lw = (dw - ww) / 2 + wx, rw = (dw - ww) / 2 - wx,
+			bar = (name, geo, pos) => CT.merge(oz.door, { name: name, kind: "frame",
+				boxGeometry: geo, position: pos }, shad);
+		pz.push({
 			name: "door",
-			boxGeometry: [dw, dh, dt],
 			position: [this._doorX, 0, this._doorZ],
-			castShadow: roz.shadows,
-			receiveShadow: roz.shadows,
-			parts: [{
-				name: "window",
-				planeGeometry: [dw - 10, dh - 8],
-				position: [-2, 0, dt / 2 + 0.05],
-				material: { color: oz.windowColor, shininess: 100 }
-			}, CT.merge(oz.handle, {
-				name: "handle",
-				boxGeometry: [2, dh * 0.7, 2],
-				position: [dw / 2 - 3, 0, dt / 2 + 1],
-				material: { color: 0x999999, shininess: 80 }
-			})]
-		}));
+			parts: [
+				bar("frameleft", [lw, dh, dt], [(lw - dw) / 2, 0, 0]),
+				bar("frameright", [rw, dh, dt], [(dw - rw) / 2, 0, 0]),
+				bar("frametop", [ww, (dh - wh) / 2, dt], [wx, (dh + wh) / 4, 0]),
+				bar("framebottom", [ww, (dh - wh) / 2, dt], [wx, -(dh + wh) / 4, 0]),
+				{
+					name: "window",
+					planeGeometry: [ww, wh],
+					position: [wx, 0, 0],
+					material: { color: oz.windowColor, shininess: 100, transparent: true,
+						opacity: oz.windowOpacity, depthWrite: false, side: THREE.DoubleSide }
+				}, CT.merge(oz.handle, {
+					name: "handle",
+					boxGeometry: [2, dh * 0.7, 2],
+					position: [dw / 2 - 3, 0, dt / 2 + 1],
+					material: { color: 0x999999, shininess: 80 }
+				})
+			]
+		});
 		pz.push(CT.merge(oz.strip, {
 			name: "strip",
 			boxGeometry: [stripW, dh, 1],
@@ -152,7 +176,10 @@ zero.core.Appliance.Microwave = CT.Class({
 			duration: 20, // seconds per run
 			lightIntensity: 0.1,
 			windowColor: 0x111111,
-			glowColor: 0x5a4a22
+			windowOpacity: 0.6,
+			glowColor: 0x5a4a22,
+			wall: 2, // the cabinet shell's thickness
+			liningColor: 0xd8d2bc
 		}, this.opts);
 		this.onReady(this.setMode);
 	}

@@ -21,24 +21,23 @@ zero.core.Appliance.Fridge = CT.Class({
 			rotation: { y: side * Math.PI / 2 }
 		};
 	},
+	// (held open while you're at it - see Appliance.swing())
 	open: function(cb) {
-		// backslide() calls onboth once when open and again when closed (it auto-closes)
-		let ends = 0;
+		const target = this.doorTarget();
+		if (!this.door._swinging) {
+			this.sound("swing");
+			if (this.power) {
+				this.light.setActive(true);
+				this.light.setIntensity(this.opts.lightIntensity);
+			}
+		}
 		// (no simpleBound() as it swings: bounds taken with the door out included its whole
 		// swing, and you got stuck in it)
-		const onboth = () => {
-			if (++ends == 2)
-				this.lightOff();
-		}, target = this.doorTarget();
-		this.sound("swing");
-		if (this.power) {
-			this.light.setActive(true);
-			this.light.setIntensity(this.opts.lightIntensity);
-		}
-		this.door.backslide(target, onboth, cb);
-		this.freezer && this.freezer.backslide(target);
+		this.swing(this.door, target, cb, this.lightOff);
+		this.freezer && this.swing(this.freezer, target);
 	},
 	onremove: function() {
+		this.unstow();
 		this.unambient();
 		this.unplug();
 	},
@@ -60,39 +59,32 @@ zero.core.Appliance.Fridge = CT.Class({
 		});
 	},
 	preassemble: function() {
-		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts;
+		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts,
+			shad = { castShadow: roz.shadows, receiveShadow: roz.shadows };
 		// (fallbacks here, not init() defaults - those would beat a variety template's, eg "mini")
 		for (const k in zero.core.Appliance.Fridge.dims)
 			(k in oz) || (oz[k] = zero.core.Appliance.Fridge.dims[k]);
-		const w = oz.width, h = oz.height, hh = h / 2, front = oz.depth / 2 - oz.doorThickness,
-			gap = 2, fh = oz.freezerHeight, mainH = h - fh - gap * (fh ? 2 : 1), // (fh 0: no freezer)
-			iw = w - 4, shelves = [];
-		this._doorZ = front + oz.doorThickness / 2;
-		pz.push(CT.merge(oz.cabinet, {
-			name: "cabinet",
-			boxGeometry: [w, h, oz.depth - oz.doorThickness],
-			position: [0, 0, -oz.doorThickness / 2],
-			castShadow: roz.shadows,
-			receiveShadow: roz.shadows
-		}));
-		// interior - a pale back panel plus shelf edges, just in front of the cabinet face
-		// and entirely within the doors' closed footprint, so they're hidden until opened
-		// (same idea as the washer/dryer drum disks)
-		pz.push(CT.merge(oz.interior, {
-			name: "interior",
-			planeGeometry: [iw, h - 6],
-			position: [0, 0, front + 0.1],
-			material: { color: 0xe8eef0, shininess: 20 }
-		}));
-		[-hh + mainH * 0.3, -hh + mainH * 0.6].concat(fh ? [-hh + mainH + gap] : []).forEach(function(y, i) {
-			shelves.push({
-				name: "shelf" + i,
-				boxGeometry: [iw, 1.5, 2],
-				position: [0, y, front + 1],
-				material: { color: 0xffffff, transparent: true, opacity: 0.7 }
-			});
-		});
-		shelves.forEach(s => pz.push(s));
+		const w = oz.width, h = oz.height, hh = h / 2, d = oz.depth, dt = oz.doorThickness,
+			front = d / 2 - dt, t = oz.wall, gap = 2, fh = oz.freezerHeight,
+			mainH = h - fh - gap * (fh ? 2 : 1), // (fh 0: no freezer)
+			iw = w - 2 * t, zb = -d / 2 + t, cd = front - zb, cz = (zb + front) / 2,
+			split = -hh + gap + mainH, // (between the doors - fh 0: the top)
+			main = [-hh + t, fh ? split - t / 2 : hh - t], // (the compartments' floors and ceilings)
+			freezer = fh && [split + t / 2, hh - t],
+			cab = (name, geo, pos) => pz.push(CT.merge(oz.cabinet, { name: name, kind: "cabinet",
+				boxGeometry: geo, position: pos }, shad));
+		this._doorZ = front + dt / 2;
+		// the cabinet: a shell around the compartments - walls, back, bottom, top, and (with a
+		// freezer) a divider - its front open (behind the doors)
+		cab("left", [t, h, d - dt], [-(w - t) / 2, 0, -dt / 2]);
+		cab("right", [t, h, d - dt], [(w - t) / 2, 0, -dt / 2]);
+		cab("back", [iw, h, t], [0, 0, -(d - t) / 2]);
+		cab("under", [iw, t, cd], [0, -hh + t / 2, cz]);
+		cab("over", [iw, t, cd], [0, hh - t / 2, cz]);
+		fh && cab("divider", [iw, t, cd], [0, split, cz]);
+		this._spots = this.compartment("main", iw, main[0], main[1], zb, front, [0.33, 0.62]);
+		if (fh) // (the freezer's spots after the main compartment's)
+			this._spots = this._spots.concat(this.compartment("freezer", iw, freezer[0], freezer[1], zb, front, []));
 		pz.push(this.doorPart("door", mainH, -hh + gap + mainH / 2));
 		fh && pz.push(this.doorPart("freezer", fh, hh - gap - fh / 2));
 		pz.push({
@@ -103,15 +95,50 @@ zero.core.Appliance.Fridge = CT.Class({
 			color: 0xeef6ff,
 			intensity: 0,
 			active: false, // (till the door opens - see open())
-			position: [0, mainH * 0.4, front + 6]
+			position: [0, main[1] - 4, cz]
 		});
+	},
+	// a compartment: x +-iw/2, y y0 to y1, z zb to zf - a pale lining (inside-out, like the
+	// oven's), and glass shelves at shelves (fractions of its height). returns where its
+	// contents go (see Appliance.stow()): left and right, on its floor and each shelf
+	compartment: function(name, iw, y0, y1, zb, zf, shelves) {
+		const pz = this.opts.parts, ch = y1 - y0, cd = zf - zb, cz = (zb + zf) / 2, spots = [],
+			spot = y => spots.push([-iw / 4, y + 4, cz], [iw / 4, y + 4, cz]);
+		pz.push(CT.merge(this.opts.interior, {
+			name: name + "lining",
+			boxGeometry: [iw - 0.2, ch - 0.2, cd - 0.2], // (just inside the shell: no z-fighting its walls)
+			position: [0, (y0 + y1) / 2, cz],
+			material: { color: this.opts.liningColor, shininess: 20, side: THREE.BackSide }
+		}));
+		spot(y0);
+		shelves.forEach(function(k, i) {
+			const y = y0 + ch * k;
+			pz.push({ // frosted glass (a pale blue-gray, mostly opaque - clear glass vanished against
+				// the lining), with a solid trim along its front edge
+				name: name + "shelf" + i,
+				kind: "shelf",
+				boxGeometry: [iw - 1, 1, cd - 2],
+				position: [0, y, cz],
+				material: { color: 0xc9dbe2, transparent: true, opacity: 0.75, shininess: 90, specular: 0x666666, depthWrite: false },
+				parts: [{
+					name: name + "shelf" + i + "trim",
+					boxGeometry: [iw - 1, 1.6, 1],
+					position: [0, 0, (cd - 2) / 2 - 0.5],
+					material: { color: 0x9fb0b6, shininess: 60 }
+				}]
+			});
+			spot(y + 0.5);
+		});
+		return spots;
 	},
 	init: function(opts) {
 		this.opts = CT.merge(opts, {
 			ambon: false,
 			ambients: ["fridge"],
 			audroot: "zero.core.Appliance",
-			hinge: "left"
+			hinge: "left",
+			wall: 3, // the cabinet shell's thickness
+			liningColor: 0xe8eef0
 		}, this.opts);
 	}
 }, zero.core.Appliance);

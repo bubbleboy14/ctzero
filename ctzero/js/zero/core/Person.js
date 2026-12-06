@@ -246,7 +246,7 @@ zero.core.Person = CT.Class({
 		var item = this.held(side), oz = item && item.opts;
 		if (!item) return;
 		this.unhold(side);
-		home && oz.home && zero.core.Tape.home(oz.item, oz.home);
+		home && oz.home && zero.core.Item.home(oz.item, oz.home);
 	},
 	// whatever's held that came from somewhere here (a home - eg a tape, its shelf), put back
 	// (eg as we leave the zone: see Room.eject())

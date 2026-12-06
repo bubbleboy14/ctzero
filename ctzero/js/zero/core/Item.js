@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -70,6 +70,14 @@ zero.core.Item = CT.Class({
 		}
 		per.sayone(["there's no vcr here", "where's the vcr?", "i need a vcr for this"]);
 	},
+	// food (see zero.base.food), carried (eg out of a fridge: Appliance.lookInside()): eaten -
+	// gone for this visit (its container gets it back as we leave: see Appliance.eaten())
+	eat: function() {
+		var per = this.person, oz = this.opts;
+		per.sayone(["yum!", "mmm", "delicious", "that hit the spot", "nom nom"]);
+		per.uncarry(this.hand());
+		oz.home && oz.home.eaten ? oz.home.eaten(oz.item) : zero.core.Item.home(oz.item, oz.home);
+	},
 	unhold: function() {
 		this.person.unhold(this.hand());
 	},
@@ -85,6 +93,7 @@ zero.core.Item = CT.Class({
 		this.smasher && this.smash();
 		this.key && this.unlock();
 		this.tape && this.insert();
+		this.food && this.eat();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();
@@ -110,3 +119,30 @@ zero.core.Item = CT.Class({
 		opts.wicker && this.onReady(this.setWicker);
 	}
 }, zero.core.Thing);
+
+// the opts to carry (Person.carry()) something from somewhere (home - eg food from an
+// appliance: item, one of its contents - see Appliance.lookInside()) as an Item - its shape
+// (zero.base.food), scaled like it was in there, and where it came from (see home())
+zero.core.Item.carriable = function(item, home) {
+	var sc = (home && home.opts.contentScale) || 0.5;
+	return {
+		name: item.name,
+		variety: "food",
+		item: item,
+		home: home,
+		scale: [sc, sc, sc],
+		parts: [zero.base.food.get(item.food || item.name)]
+	};
+};
+
+// back where it came from (home - a Shelf, an Appliance: anything with placeItem() and
+// stock()) - or, if home's gone (eg we're leaving the zone), just back in its stock (the
+// room's opts - so it's there next time)
+zero.core.Item.home = function(item, home) {
+	if (!item || !home) return;
+	var stock = home.stock ? home.stock() : home.opts.items;
+	if (home.removed || !home.isReady())
+		stock.includes(item) || stock.push(item);
+	else
+		home.placeItem(item);
+};

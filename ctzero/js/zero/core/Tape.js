@@ -66,12 +66,7 @@ zero.core.Tape.carriable = function(item, home) {
 	};
 };
 
-// back to its shelf (home) - or, if the shelf's gone (eg we're leaving the zone), just back in
-// its items (the room's opts - so it's there next time)
+// back to its shelf (see zero.core.Item.home())
 zero.core.Tape.home = function(item, home) {
-	if (!item || !home) return;
-	if (home.removed || !home.isReady())
-		home.opts.items.includes(item) || home.opts.items.push(item);
-	else
-		home.placeItem(item);
+	zero.core.Item.home(item, home);
 };

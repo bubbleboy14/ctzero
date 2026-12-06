@@ -54,25 +54,25 @@ zero.core.Appliance.Oven = CT.Class({
 	elements: function() { // the oven's heating elements (see cavity())
 		return this._elements = this._elements || Object.keys(this.element || {}).map(n => this[n]);
 	},
+	// (held open while you're at it - see Appliance.swing())
 	open: function(cb) {
-		// backslide() calls onboth once when open and again when closed (it auto-closes).
+		const oz = this.opts;
+		if (!this.door._swinging) {
+			this._open = true;
+			this.setMode();
+			this.sound("swing");
+		}
 		// (no simpleBound(): the dropped door's bounds would trap you - see Fridge)
-		let ends = 0;
-		const oz = this.opts, onboth = () => {
-			if (++ends == 2) {
-				this._open = false;
-				this.setMode();
-			}
-		};
-		this._open = true;
-		this.setMode();
-		this.sound("swing");
-		this.door.backslide({ // around its bottom edge: down and out, flat
+		this.swing(this.door, { // around its bottom edge: down and out, flat
 			position: { y: this._hingeY + oz.doorThickness / 2, z: this._doorZ + this._doorH / 2 },
 			rotation: { x: Math.PI / 2 }
-		}, onboth, cb);
+		}, cb, () => {
+			this._open = false;
+			this.setMode();
+		});
 	},
 	onremove: function() {
+		this.unstow();
 		this.unplug();
 	},
 	burnerParts: function(i) {
@@ -134,6 +134,8 @@ zero.core.Appliance.Oven = CT.Class({
 			position: [0, (cy0 + cy1) / 2, cz],
 			material: { color: oz.liningColor, shininess: 20, side: THREE.BackSide }
 		});
+		// where contents go (see Appliance.stow()): left and right on the bottom rack
+		this._spots = [[-cx / 2, cy0 + ch * 0.33 + 4, cz], [cx / 2, cy0 + ch * 0.33 + 4, cz]];
 		[0.33, 0.62].slice(0, oz.racks).forEach(function(k, i) { // racks: bars front to back, on two rails
 			const y = cy0 + ch * k, bars = Math.floor(cx * 2 / oz.rackSpacing);
 			for (let b = 0; b <= bars; b++)
