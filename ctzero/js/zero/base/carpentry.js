@@ -111,15 +111,17 @@ zero.base.carpentry = {
 	},
 	// ensembles (see zero.core.Shelving): pieces laid out around the middle of the footprint, at
 	// floor level - x/z offset each piece's middle, y lifts its base. facing +z, like any carpentry
-	entcenter: { // an entertainment center: a low console (doors) for the tv between two tall open
-		// shelving towers (150), a bridge of shelves over the top, flush with them. (the tv: eg
-		// computer "tv" on the console's top, at floor + 47)
+	entcenter: { // an entertainment center: a low console (doors) between two tall open shelving
+		// towers (150), a bridge of shelves over the top, flush with them, and on the console, an
+		// open media shelf - a slot for a vcr (or the like: its floor's at floor + 47.5, 10 clear)
+		// under a top for the tv (eg computer "tv", at floor + 58.5)
 		pieces: [
 			{ variety: "cabinet", x: -50, width: 30, depth: 40, levels: 6, spacing: 30 },
 			{ variety: "cabinet", x: 50, width: 30, depth: 40, levels: 6, spacing: 30 },
 			{ variety: "counter", width: 70, depth: 40, levels: 2, spacing: 22, doors: 2,
 				top: { thickness: 3, overhang: 0 } },
-			{ variety: "cabinet", y: 125, width: 70, depth: 40, levels: 2, spacing: 25 }
+			{ variety: "cabinet", y: 125, width: 70, depth: 40, levels: 2, spacing: 25 },
+			{ variety: "cabinet", y: 47, width: 70, depth: 40, levels: 2, spacing: 11, back: false }
 		]
 	},
 	bed: { // a double (~140x200cm at the counters' scale): a mattress on short legs, a padded
@@ -195,14 +197,16 @@ zero.base.carpentry = {
 			full: false
 		}
 	},
-	entcenterwide: { // a wider entertainment center (210, vs 140): 130 console and bridge, 40
-		// towers - room for a big tv (eg computer "widescreen", on the console's top at floor + 47)
+	entcenterwide: { // a wider entertainment center (210, vs 140): 130 console, media shelf and
+		// bridge, 40 towers - room for a big tv (eg computer "widescreen", on the media shelf's top
+		// at floor + 58.5: 63 tall, it clears the bridge, at 125, by 3.5)
 		pieces: [
 			{ variety: "cabinet", x: -85, width: 40, depth: 40, levels: 6, spacing: 30 },
 			{ variety: "cabinet", x: 85, width: 40, depth: 40, levels: 6, spacing: 30 },
 			{ variety: "counter", width: 130, depth: 40, levels: 2, spacing: 22, doors: 2,
 				top: { thickness: 3, overhang: 0 } },
-			{ variety: "cabinet", y: 125, width: 130, depth: 40, levels: 2, spacing: 25 }
+			{ variety: "cabinet", y: 125, width: 130, depth: 40, levels: 2, spacing: 25 },
+			{ variety: "cabinet", y: 47, width: 130, depth: 40, levels: 2, spacing: 11, back: false }
 		]
 	},
 	cot: { // a low camp bed: a long frame on short legs (lieable: see vu.clix) - ~190x70cm, ~36cm

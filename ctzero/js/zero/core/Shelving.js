@@ -10,6 +10,8 @@
 // - style: a look (see zero.core.Shelf.style()) - the ensemble's own (eg a texture), and its
 //   pieces' (a piece's style is the ensemble's unless it names its own)
 // - wear: a modifier over the look (see zero.core.Shelf.wears) - likewise its pieces'
+// - items: books, tapes (see Shelf.placeItem()) - each on a piece: item.piece (its index in
+//   pieces[]), else the first (eg a tower)
 // the pieces are real Shelfs (kind carpentry - sit on them, open them, peruse their items),
 // each reporting its world position (see Shelf.position()). vu.clix registers the pieces,
 // not the ensemble (see register()); to the room (bumping, surfaces - see getTop()), it's one
@@ -68,6 +70,7 @@ zero.core.Shelving = CT.Class({
 					ensemble: true,
 					ownTexture: "texture" in pc,
 					fixture: oz.fixture,
+					items: (pc.items || []).concat(oz.items.filter(item => (item.piece || 0) == i)),
 					position: [pc.x || 0, (pc.y || 0) + zero.core.Shelf.height(pc) / 2, pc.z || 0]
 				});
 			delete popts.x;
