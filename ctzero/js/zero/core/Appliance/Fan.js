@@ -3,12 +3,38 @@ zero.core.Appliance.Fan = CT.Class({
 	// ceiling-mounted: position is the ceiling attachment point; everything hangs down (-y)
 	// from there. ownCircuit (like Bulb) means a panel switch on circuit "fanN" runs it.
 	// rotor eases toward its target speed (opts.speed when powered, 0 otherwise) rather
-	// than snapping, so it spins up and coasts down like a real fan
+	// than snapping, so it spins up and coasts down like a real fan. globe (a light kit - true,
+	// or { radius, color, intensity, distance, decay }): a frosted globe under the blades, with a
+	// light in it, on the same circuit (the same switch) as the fan - see lightUp()
 	setPower: function(p) {
 		if (this.power != p)
 			this.sound("click");
 		this.power = p;
 		this.ambience(p ? "fan" : null);
+		this.lightUp();
+	},
+	globeOpts: function() {
+		const g = this.opts.globe;
+		return g && CT.merge((typeof g == "object") ? g : {}, {
+			radius: 7,
+			color: 0xfff2d8, // (warm white)
+			intensity: 0.5,
+			distance: 500,
+			decay: 2
+		});
+	},
+	// the globe glowing and its light on (or neither), per power
+	lightUp: function() {
+		const g = this.globeOpts(), globe = this.globe, light = this.light;
+		if (!g || !globe || !light) return;
+		if (!globe.isReady()) // (eg plugged in before it's built)
+			return globe.onReady(this.lightUp);
+		if (!light.isReady())
+			return light.onReady(this.lightUp);
+		const on = !!this.power, mat = globe.material;
+		light.setIntensity(on ? g.intensity : 0);
+		light.setActive(on);
+		mat && mat.emissive && mat.emissive.setHex(on ? g.color : 0x000000);
 	},
 	tick: function(dts) {
 		if (!this.rotor || !this.isReady()) return;
@@ -65,6 +91,28 @@ zero.core.Appliance.Fan = CT.Class({
 			position: [0, bladeY, 0],
 			parts: blades
 		});
+		const g = this.globeOpts();
+		if (!g) return;
+		const gy = bladeY - g.radius * 0.6; // (its top tucked up under the blades' hub)
+		oz.parts.push({
+			name: "globe",
+			sphereGeometry: g.radius,
+			position: [0, gy, 0],
+			material: { color: 0xf4efe4, emissive: 0x000000, transparent: true, opacity: 0.92, shininess: 30 }
+		});
+		oz.parts.push({
+			name: "light",
+			thing: "Light",
+			kind: "lighting",
+			variety: "point",
+			color: g.color,
+			intensity: 0,
+			distance: g.distance,
+			decay: g.decay,
+			shadows: false,
+			active: false, // (till it's on - see lightUp())
+			position: [0, gy - g.radius, 0]
+		});
 	},
 	init: function(opts) {
 		this.opts = CT.merge(opts, {
@@ -84,5 +132,6 @@ zero.core.Appliance.Fan = CT.Class({
 		}, this.opts); // defaults before this.opts - Thing's (ambients[], audroot, ambon) are already in there
 		this.spin = 0;
 		this.onReady(this.regTicker);
+		this.onReady(this.lightUp);
 	}
 }, zero.core.Appliance);
