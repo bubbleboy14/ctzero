@@ -467,6 +467,76 @@ zero.core.util = {
 		tx.needsUpdate = true;
 		return tx;
 	},
+	// scuffs (opts.scuff - true, an amount (0-1), a kind (see scuffKinds), or { kind, amount,
+	// size, texture }): a grime/wear
+	// map multiplied over a material's color (and texture), mapped by world position - so
+	// it's the same scale on everything (walls, floors, furniture), whatever its uvs or
+	// texture repeat, each face taking the plane it mostly faces (xz for floors, etc).
+	// size: world units per tile of the map. (patches the material's shader - onBeforeCompile)
+	_scuffs: {},
+	scuffDefaults: {
+		amount: 1,
+		size: 180,
+		texture: "/maps/one/scuffs.png"
+	},
+	scuffKinds: {
+		scuffed: {}, // (the defaults: scrapes, scratches, marks, smudges)
+		dirty: { // blotchy stains and ground-in grime (eg a rug that's seen some spills)
+			size: 140,
+			texture: "/maps/one/dirt.png"
+		}
+	},
+	scuffMap: function(path) {
+		var sz = zero.core.util._scuffs;
+		if (!sz[path]) {
+			sz[path] = zero.core.util.texture(path);
+			sz[path].wrapS = sz[path].wrapT = THREE.RepeatWrapping;
+			sz[path].image.complete || sz[path].image.addEventListener("load", function() {
+				sz[path].needsUpdate = true;
+			});
+		}
+		return sz[path];
+	},
+	scuff: function(mat, scuff) {
+		var zcu = zero.core.util, sopts, uz;
+		if (typeof scuff == "string")
+			scuff = { kind: scuff };
+		else if (typeof scuff != "object")
+			scuff = { amount: (typeof scuff == "number") ? scuff : 1 };
+		sopts = CT.merge(scuff, zcu.scuffKinds[scuff.kind], zcu.scuffDefaults);
+		uz = {
+			scuffMap: { value: zcu.scuffMap(sopts.texture) },
+			scuffSize: { value: sopts.size },
+			scuffAmount: { value: sopts.amount }
+		};
+		if (!mat || mat.isShaderMaterial) return; // (eg a Mirror's)
+		mat.onBeforeCompile = zcu._scuffer(uz);
+		mat.needsUpdate = true;
+	},
+	_scuffer: function(uz) { // (same source for every scuffed material: they share programs)
+		return function(shader) {
+			Object.assign(shader.uniforms, uz);
+			shader.vertexShader = "varying vec3 vScuffPos;\nvarying vec3 vScuffNorm;\n"
+				+ shader.vertexShader.replace("#include <begin_vertex>", [
+					"#include <begin_vertex>",
+					"vScuffPos = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+					"vScuffNorm = mat3(modelMatrix) * normal;"
+				].join("\n"));
+			shader.fragmentShader = [
+				"uniform sampler2D scuffMap;",
+				"uniform float scuffSize;",
+				"uniform float scuffAmount;",
+				"varying vec3 vScuffPos;",
+				"varying vec3 vScuffNorm;"
+			].join("\n") + "\n" + shader.fragmentShader.replace("#include <map_fragment>", [
+				"#include <map_fragment>",
+				"vec3 scuffN = abs(normalize(vScuffNorm));",
+				"vec2 scuffUv = (scuffN.x > scuffN.y && scuffN.x > scuffN.z) ? vScuffPos.zy",
+				"	: ((scuffN.y > scuffN.z) ? vScuffPos.xz : vScuffPos.xy);",
+				"diffuseColor.rgb *= mix(vec3(1.0), texture2D(scuffMap, scuffUv / scuffSize).rgb, scuffAmount);"
+			].join("\n"));
+		};
+	},
 	texUpOnLoad: function(mat) {
 		if (mat.map) {
 			if (mat.map.image.complete)

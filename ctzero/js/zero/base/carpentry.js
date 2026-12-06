@@ -217,6 +217,40 @@ zero.base.carpentry = {
 			width: 3
 		}
 	},
+	// a futon: a mattress on a low frame, folding between two states (see zero.core.Shelf
+	// restate()) - a couch (sittable: the seat, and the back upright) and a bed (lieable: the
+	// seat slid forward on the frame, its front legs with it, and the back folded down flat
+	// behind it, its top running down the wall - see Shelf.foldTo()). fold: the back's hinged
+	// (along its bottom edge, on the seat) instead of fixed. lain across, along its x (lieTurn).
+	// its position: the couch's middle (the bed's is in front - see Shelf.restOffset())
+	futon: {
+		width: 160,
+		depth: 75,
+		thickness: 12, // (the seat's - and, laid flat, the bed's - thickness)
+		panel: 12, // (the back's)
+		spacing: 58, // (the back's height: the bed's 75 + 58 - 12 = 121 deep)
+		back: "tall",
+		fold: true,
+		state: "couch",
+		states: {
+			couch: {
+				folded: false,
+				sittable: true,
+				lieable: false
+			},
+			bed: {
+				folded: true,
+				sittable: false,
+				lieable: true,
+				lieTurn: Math.PI / 2 // (lying along its x, its width)
+			}
+		},
+		legs: {
+			length: 22,
+			width: 5,
+			full: false
+		}
+	},
 	bookshelf: {
 		sittable: false,
 		width: 120,

@@ -12,9 +12,13 @@ zero.core.Doer = CT.Class({
 			// ends up opposite our facing - turn to the bed's yaw, putting our head toward its
 			// local -z (its headboard end, by convention - and where heads went back when lie
 			// always tipped around the room's x axis). nearest equivalent angle, so no big spin
+			// (lieTurn: eg a futon's bed, lain across - along its x. restOffset(): eg that bed's
+			// middle, in front of the futon's position - see Shelf.stateShift())
+			const roff = target.restOffset ? target.restOffset() : 0;
+			bod.adjust("position", "x", tp.x + Math.sin(yaw) * roff);
+			bod.adjust("position", "z", tp.z + Math.cos(yaw) * roff);
+			yaw += target.opts.lieTurn || 0;
 			os.target = yaw + TAU * Math.round((os.target - yaw) / TAU);
-			bod.adjust("position", "x", tp.x);
-			bod.adjust("position", "z", tp.z);
 		},
 		sit: function(target) {
 			var bod = this.person.body, tp = target.position(),
@@ -48,6 +52,8 @@ zero.core.Doer = CT.Class({
 				recliner = () => this.recliners.rest(target, variety, cb);
 			if (variety == "sit" && target.opts.sittable === false)
 				return per.say("i can't sit there");
+			if (variety == "lie" && target.opts.lieable === false) // (eg a futon, folded up)
+				return per.say("i can't lie down there");
 			per.body.onReady(() => instant ? recliner() : per.approach(target, recliner));
 		}
 	},

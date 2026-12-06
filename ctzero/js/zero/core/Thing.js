@@ -803,6 +803,7 @@ zero.core.Thing = CT.Class({
 			if (oz.texture)
 				material.map = zero.core.util.texture(oz.texture);
 			mat = new THREE["Mesh" + oz.matcat + "Material"](material);
+			oz.scuff && zero.core.util.scuff(mat, oz.scuff);
 		}
 		return mat;
 	},
@@ -1129,6 +1130,7 @@ zero.core.Thing = CT.Class({
 					meshopts.alphaTest = zcfg.alphaTest;
 				}
 				this.material = new THREE[meshname](meshopts);
+				oz.scuff && !oz.shader && zcu.scuff(this.material, oz.scuff);
 			}
 			if (oz.stripset)
 				zcu.load(oz.loader, oz.stripset, this.setGeometry);

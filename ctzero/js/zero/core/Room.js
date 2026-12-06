@@ -555,6 +555,7 @@ zero.core.Room = CT.Class({
 				thing: thing,
 				texture: tx,
 				stepper: stepper,
+				scuff: base.scuff || opts.scuff, // (see zero.core.util.scuff())
 				material: base.material,
 				geometry: sdz && d2g(sdz),
 				castShadow: opts.shadows && !side.noshad,
@@ -641,6 +642,8 @@ zero.core.Room = CT.Class({
 			}
 			zcu.texUpOnLoad(floor);
 		}
+		const fscuff = ("scuff" in fopts) ? fopts.scuff : shelly.opts.scuff;
+		fscuff && zcu.scuff(floor, fscuff);
 		shelly.thring.material = [wall, wall, wall, floor, wall, wall]; // (box faces: +x -x +y -y +z -z)
 	},
 	preassemble: function() {
@@ -658,6 +661,8 @@ zero.core.Room = CT.Class({
 			}, os);
 			if (opts.texture && !oso.texture)
 				oso.texture = opts.texture;
+			if (opts.scuff && !("scuff" in oso))
+				oso.scuff = opts.scuff;
 			if (os.floor) // its own floor (see floorize())
 				oso.onbuild = shelly => this.floorize(shelly, os.floor);
 			opts.parts.push(oso);

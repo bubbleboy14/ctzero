@@ -9,6 +9,7 @@
 //   gets the ensemble's
 // - style: a look (see zero.core.Shelf.style()) - the ensemble's own (eg a texture), and its
 //   pieces' (a piece's style is the ensemble's unless it names its own)
+// - wear: a modifier over the look (see zero.core.Shelf.wears) - likewise its pieces'
 // the pieces are real Shelfs (kind carpentry - sit on them, open them, peruse their items),
 // each reporting its world position (see Shelf.position()). vu.clix registers the pieces,
 // not the ensemble (see register()); to the room (bumping, surfaces - see getTop()), it's one
@@ -39,6 +40,15 @@ zero.core.Shelving = CT.Class({
 			(k in oz) || (oz[k] = nu[k]);
 		this.pieces.forEach(p => p.opts.ownStyle || p.restyle(style, (oz.texture === undefined) ? null : oz.texture));
 	},
+	// (eg from the builder) - its pieces' wear (those without their own)
+	rewear: function(wear) {
+		const oz = this.opts;
+		if (wear)
+			oz.wear = wear;
+		else
+			delete oz.wear;
+		this.pieces.forEach(p => p.opts.ownWear || p.rewear(wear));
+	},
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts;
 		oz.pieces.forEach(function(pc, i) {
@@ -50,6 +60,9 @@ zero.core.Shelving = CT.Class({
 					name: pc.name || (pc.variety + i),
 					style: style,
 					ownStyle: "style" in pc,
+					wear: pc.wear || oz.wear,
+					scuff: ("scuff" in pc) ? pc.scuff : oz.scuff,
+					ownWear: "wear" in pc,
 					thing: "Shelf",
 					kind: "carpentry",
 					ensemble: true,

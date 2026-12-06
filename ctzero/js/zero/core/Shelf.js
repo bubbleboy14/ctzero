@@ -13,9 +13,11 @@ zero.core.Shelf = CT.Class({
 	},
 	// a part with its own look, not the piece's shared material - material and/or texture
 	own: function(part, material, texture) {
+		const wear = this.opts.wear;
 		if (!material && !texture) return part;
+		this.opts.scuff && (part.scuff = this.opts.scuff); // (its own material - see zero.core.util.scuff())
 		delete part.matinstance;
-		material && (part.material = material);
+		(material || wear) && (part.material = zero.core.Shelf.worn(material, wear));
 		texture && (part.texture = texture);
 		return part;
 	},
@@ -63,7 +65,7 @@ zero.core.Shelf = CT.Class({
 				position: [0, this._bodyTop + t / 2, (ov - bov) / 2]
 			};
 		if (top.texture)
-			popts.texture = top.texture;
+			this.own(popts, null, top.texture);
 		else
 			popts.matinstance = this.material;
 		oz.parts.push(popts);
@@ -130,7 +132,7 @@ zero.core.Shelf = CT.Class({
 			backy = ll + bheight / 2 - voff,
 			fronty = ll + fheight / 2 - voff,
 			sidey = ll + sheight / 2 - voff;
-		this.material = this.getMaterial();
+		this.material = this.material || this.wornMaterial();
 		this.drawers = [];
 		this.doors = [];
 		this._bodyTop = ll + bheight - voff;
@@ -138,7 +140,10 @@ zero.core.Shelf = CT.Class({
 		// (opts.panel: the back/front/sides' thickness - eg a couch's padded arms and back. thicker
 		// ones are set in, so their outer faces stay where 2-thick boards' were)
 		const pt = oz.panel, pin = (pt - 2) / 2;
-		oz.back && this.initSide("back", [w, bheight, pt], [0, backy, pin - dh]);
+		if (oz.back && oz.fold) // (eg a futon's) hinged along its bottom edge, on the seat - see foldTo()
+			this.initFold(w, bheight, pt, ll + oz.thickness / 2 - voff, dh);
+		else if (oz.back)
+			this.initSide("back", [w, bheight, pt], [0, backy, pin - dh]);
 		oz.front && this.initSide("front", [w, fheight, pt], [0, fronty, dh - pin]);
 		if (oz.sides) {
 			this.initSide("left", [pt, sheight, d], [pin - wh, sidey, 0]);
@@ -152,9 +157,70 @@ zero.core.Shelf = CT.Class({
 			name: "looker",
 			position: [0, 50, 100]
 		});
+		const shift = this.stateShift(); // (states - eg a futon's bed, out from its couch)
+		if (shift.y || shift.z)
+			pz.forEach(function(p) {
+				const pp = p.position || [0, 0, 0];
+				p.position = [pp[0], pp[1] + shift.y, pp[2] + shift.z];
+			});
 	},
 	postassemble: function() {
 		this.opts.items.forEach(this.placeItem);
+		this.opts.fold && this.foldTo(this.opts.folded ? 1 : 0);
+	},
+	// fold (eg a futon - see zero.base.carpentry): the back on a hinge (its bottom edge, on the
+	// seat's top, at the back), its panel standing up from it
+	initFold: function(w, height, pt, y, dh) {
+		const hinge = {
+			name: "backHinge",
+			kind: "hinged",
+			position: [0, y, pt - dh],
+			parts: []
+		};
+		this.initSide("back", [w, height, pt], [0, height / 2, -pt / 2], hinge.parts);
+		this.opts.parts.push(hinge);
+		this._folding = { height: height, pt: pt, hinge: pt - dh, legz: dh, at: 0 };
+	},
+	// pose: 0 (the back up - a couch) to 1 (folded flat - a bed). the back tips back (around its
+	// hinge) as the hinge, the seat, and the front legs slide forward - just enough that the
+	// back's top stays on the wall line, sliding down it, as a futon's does
+	foldTo: function(f) {
+		const fz = this._folding;
+		if (!fz || !this.backHinge) return;
+		// (postassemble() calls this before the parts are built - no placers yet - so wait)
+		const unready = [this.backHinge, this.level1, this.leg0, this.leg3].find(p => p && !p.isReady());
+		if (unready)
+			return unready.onReady(() => this.foldTo(f));
+		const phi = -f * Math.PI / 2, pt = fz.pt,
+			h = -pt - fz.height * Math.sin(phi) + pt * Math.cos(phi);
+		fz.at = f;
+		this.backHinge.adjust("rotation", "x", phi);
+		this.backHinge.adjust("position", "z", fz.hinge + h);
+		this.level1 && this.level1.adjust("position", "z", h);
+		this.leg0 && this.leg0.adjust("position", "z", fz.legz + h); // (the front legs - see initLegs())
+		this.leg3 && this.leg3.adjust("position", "z", fz.legz + h);
+	},
+	// eases (smoothstep) from its pose to f (0 or 1) - see foldTo() - over dur (ms - 1500). on
+	// the way, it can be sent back (restate() again): it just turns around
+	fold: function(f, dur) {
+		const fz = this._folding;
+		if (!fz) return;
+		fz.target = f;
+		fz.rate = 1000 / (dur || 1500);
+		fz.p = ("p" in fz) ? fz.p : fz.at;
+		if (fz.ticker) return;
+		fz.ticker = dts => {
+			const dir = Math.sign(fz.target - fz.p);
+			fz.p = dir > 0 ? Math.min(fz.target, fz.p + dts * fz.rate) : Math.max(fz.target, fz.p - dts * fz.rate);
+			this.foldTo(fz.p * fz.p * (3 - 2 * fz.p));
+			if (fz.p == fz.target) {
+				zero.core.util.untick(fz.ticker);
+				delete fz.ticker;
+				delete this.radii; // (its new shape - eg twice as deep)
+				this._.setBounds();
+			}
+		};
+		zero.core.util.ontick(fz.ticker);
 	},
 	// top of the highest horizontal surface - the top slab, else the highest level (board) -
 	// rather than bounds.max.y, which for eg a chair is the top of its back. so standing on,
@@ -289,7 +355,69 @@ zero.core.Shelf = CT.Class({
 			oz.texture = tex;
 		delete this.material; // (see preassemble(): a fresh one, from the new look)
 		this.refresh();
-		oz.items.forEach(this.placeItem); // (refresh() doesn't postassemble())
+		this.postassemble(); // (refresh() doesn't: items, fold pose)
+	},
+	// a wear (see zero.core.Shelf.wears) - over whatever look it has - and rebuilding
+	rewear: function(wear) {
+		const oz = this.opts;
+		if (wear)
+			oz.wear = wear;
+		else
+			delete oz.wear;
+		delete this.material;
+		this.refresh();
+		this.postassemble(); // (refresh() doesn't: items, fold pose)
+	},
+	// the shared material (see getMaterial()), from its material opts as worn (see worn())
+	wornMaterial: function() {
+		const oz = this.opts, mopts = oz.material;
+		if (!oz.wear)
+			return this.getMaterial();
+		oz.material = zero.core.Shelf.worn(mopts, oz.wear); // (just for getMaterial())
+		const mat = this.getMaterial();
+		if (mopts === undefined)
+			delete oz.material;
+		else
+			oz.material = mopts;
+		return mat;
+	},
+	// (a preset with states{} - eg a futon) switching to another - its opts, and rebuilding
+	restate: function(state) {
+		const zcs = zero.core.Shelf, oz = this.opts;
+		zcs.unfill(oz);
+		oz.state = state;
+		Object.assign(oz, zcs.fill(oz));
+		if (oz.fold) // (eg a futon: the same parts, moved - see fold())
+			return this.fold(oz.folded ? 1 : 0);
+		this.refresh();
+		this.postassemble(); // (refresh() doesn't: items, fold pose)
+		setTimeout(() => { // (its new shape - eg twice as deep - once its parts are in)
+			delete this.radii;
+			this._.setBounds();
+		}, 100);
+	},
+	// the states it can switch to (see restate()), other than the current one
+	otherStates: function() {
+		const oz = this.opts, bs = zero.base.carpentry[oz.variety] || {};
+		return Object.keys(bs.states || {}).filter(s => s != oz.state);
+	},
+	// (a preset with states{}) how far forward (its local z) its current state's middle is from
+	// its anchor state's (its position - see preassemble()), and down - eg a futon's bed, laid
+	// flat in front of where its couch was. 0s without states
+	stateShift: function() {
+		const zcs = zero.core.Shelf, oz = this.opts,
+			bs = zero.base.carpentry[oz.variety] || {}, anc = bs.states && bs.states[bs.anchorState];
+		if (!anc) return { y: 0, z: 0 };
+		const aoz = CT.merge(anc, { state: bs.anchorState }, oz);
+		return {
+			y: (zcs.height(oz) - zcs.height(aoz)) / 2,
+			z: (oz.depth - aoz.depth) / 2
+		};
+	},
+	// where to rest (sit or lie - see Doer.recliners) along its local z, from its position
+	restOffset: function() {
+		const fz = this._folding; // (a futon's bed: its seat slid forward, the back flat behind it)
+		return this.stateShift().z + (fz ? fz.at * (fz.height - fz.pt) / 2 : 0);
 	},
 	// whether its texture's its own (an instance texture, or its style's) - else, for an ensemble
 	// piece, it takes its ensemble's (see zero.core.Shelving)
@@ -309,6 +437,26 @@ zero.core.Shelf.styles = {};
 zero.core.Shelf.style = function(variety, style) {
 	const vz = style && zero.core.Shelf.styles[variety];
 	return (vz && vz[style]) || {};
+};
+// a preset's states (eg a futon's couch and bed - see restate()): the opts of its current
+// one (opts.state, else the preset's default), over everything else (see fill())
+zero.core.Shelf.state = function(opts) {
+	const bs = zero.base.carpentry[opts.variety] || {},
+		state = ("state" in opts) ? opts.state : bs.state;
+	return (bs.states && bs.states[state]) || {};
+};
+// wears (opts.wear): modifiers over any look (style, texture, material), also filled in by
+// one (templates.one.carpentry) - { tint (multiplies the color), shininess, specular, emissive }
+zero.core.Shelf.wears = {};
+// material opts (a look's - eg a style's BLACK, or none: white), as worn
+zero.core.Shelf.worn = function(material, wear) {
+	const w = wear && zero.core.Shelf.wears[wear];
+	if (!w) return material;
+	const m = Object.assign({}, material);
+	if ("tint" in w)
+		m.color = new THREE.Color((m.color === undefined) ? 0xffffff : m.color).multiply(new THREE.Color(w.tint)).getHex();
+	["shininess", "specular", "emissive"].forEach(k => (k in w) && (m[k] = w[k]));
+	return m;
 };
 zero.core.Shelf.defaults = function() {
 	return {
@@ -333,8 +481,8 @@ zero.core.Shelf.nested = ["legs", "top"]; // (merged a level down - eg a style's
 // opts over its style over its variety's preset over the defaults (over under: eg Thing's)
 zero.core.Shelf.fill = function(opts, under) {
 	const zcs = zero.core.Shelf, bs = zero.base.carpentry[opts.variety] || {},
-		st = zcs.style(opts.variety, opts.style),
-		filled = CT.merge(opts, st, bs, zcs.defaults(), under);
+		st = zcs.style(opts.variety, opts.style), sz = zcs.state(opts),
+		filled = CT.merge(sz, opts, st, bs, zcs.defaults(), under);
 	filled.legs = CT.merge(opts.legs || (under && under.legs), st.legs, bs.legs, zcs.legDefaults);
 	if (filled.top && typeof filled.top == "object") // (not top: false)
 		filled.top = CT.merge(opts.top, st.top, bs.top);
@@ -344,7 +492,7 @@ zero.core.Shelf.fill = function(opts, under) {
 // defaults' - leaving the instance's own (see restyle())
 zero.core.Shelf.unfill = function(oz) {
 	const zcs = zero.core.Shelf, bs = zero.base.carpentry[oz.variety] || {},
-		st = zcs.style(oz.variety, oz.style), dz = zcs.defaults(),
+		st = zcs.style(oz.variety, oz.style), dz = zcs.defaults(), sz = zcs.state(oz),
 		strip = function(o, layers) {
 			for (const k in o)
 				if (layers.some(l => l && (k in l) && l[k] === o[k]))
@@ -354,7 +502,7 @@ zero.core.Shelf.unfill = function(oz) {
 		oz[k] && typeof oz[k] == "object" && strip(oz[k],
 			[st[k], bs[k], (k == "legs") && zcs.legDefaults]);
 	});
-	strip(oz, [st, bs, dz]);
+	strip(oz, [sz, st, bs, dz]);
 	zcs.nested.forEach(k => oz[k] && typeof oz[k] == "object" && !Object.keys(oz[k]).length && delete oz[k]);
 };
 
@@ -368,8 +516,8 @@ zero.core.Shelf.thing = function(variety) {
 // from its opts over its style over its variety's preset over the defaults (see fill())
 zero.core.Shelf.height = function(opts) {
 	const bs = zero.base.carpentry[opts.variety] || {}, dz = { levels: 1, spacing: 20, sides: false, back: false },
-		st = zero.core.Shelf.style(opts.variety, opts.style),
-		get = k => (k in opts) ? opts[k] : (k in st) ? st[k] : (k in bs) ? bs[k] : dz[k],
+		st = zero.core.Shelf.style(opts.variety, opts.style), sz = zero.core.Shelf.state(opts),
+		get = k => (k in sz) ? sz[k] : (k in opts) ? opts[k] : (k in st) ? st[k] : (k in bs) ? bs[k] : dz[k],
 		legs = Object.assign({ length: 40 }, bs.legs, st.legs, opts.legs),
 		levels = get("levels"), spacing = get("spacing"),
 		sheight = (levels - ((get("sides") == "tall") ? 0 : 1)) * spacing;
