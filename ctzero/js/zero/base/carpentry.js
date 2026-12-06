@@ -251,6 +251,20 @@ zero.base.carpentry = {
 			full: false
 		}
 	},
+	utilityshelf: { // open utility shelving (basements, garages): five thin shelves on corner posts
+		// running the full height (legs full) - 90 wide, 40 deep, 130 tall, the bottom shelf 10 up
+		sittable: false,
+		width: 90,
+		depth: 40,
+		levels: 5,
+		spacing: 30,
+		thickness: 2,
+		legs: {
+			length: 10,
+			width: 3,
+			full: true
+		}
+	},
 	bookshelf: {
 		sittable: false,
 		width: 120,
