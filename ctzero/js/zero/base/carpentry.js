@@ -33,6 +33,18 @@ zero.base.carpentry = {
 		back: "tall",
 		sides: true
 	},
+	barstool: { // a tall, backless stool for a counter or an island (its seat top ~64.5 up: ~20
+		// under an 85 countertop): a square seat on four slim legs - carryable, like a chair
+		carryable: true,
+		width: 16,
+		depth: 16,
+		thickness: 3,
+		legs: {
+			length: 63,
+			width: 2.5,
+			full: false
+		}
+	},
 	chair: {
 		carryable: true, // (pick it up, set it down somewhere else - see Person.pickUp())
 		width: 20,
