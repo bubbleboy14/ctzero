@@ -963,7 +963,7 @@ zero.core.util.FrameCounter = CT.Class({
 		this.lastTick = zero.core.util.ticker;
 	},
 	init: function(className) {
-		var cname = "abs ctl gigantic bold mosthigh";
+		var cname = "abs t5 l50 gigantic bold mosthigh";
 		if (className)
 			cname += " " + className;
 		this.node = CT.dom.div(null, cname);
