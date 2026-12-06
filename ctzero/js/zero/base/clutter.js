@@ -26,8 +26,17 @@ zero.base.clutter = {
 		mass: 2,
 		friction: 0.6
 	},
-	rubble: { // broken rock and concrete - lots of little, random chunks
-		looks: ["rock", "rock2", "rock3", "rock5", "cement"].map(t => ({ texture: "/maps/one/" + t + ".jpg" })),
+	rubble: { // broken rock and concrete - lots of little, random chunks: low-poly and flat shaded,
+		// faceted like chipped stone (like a boulder - just how they're drawn: the physics' sphere
+		// and cone shapes come from their radius, not their faces - see zero.core.ammo.shape())
+		looks: ["rock", "rock2", "rock3", "rock5", "cement"].map(t => ({
+			texture: "/maps/one/" + t + ".jpg",
+			material: { flatShading: true }
+		})),
+		geopts: {
+			sphereSegs: 4,
+			geoRadialSegs: 5
+		},
 		scuff: "dirty",
 		geotype: "random",
 		ransize: true,
