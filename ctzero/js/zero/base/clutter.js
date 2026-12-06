@@ -47,6 +47,44 @@ zero.base.clutter = {
 		mass: 3,
 		friction: 0.9
 	},
+	laundry: { // a heap of cloth (see laundry{} - zero.core.Clutter.buildLaundry()): towels (biggest
+		// first) and loose garments on top - grippy, damped, with big margins; just after the last
+		// one lands, it rests (out of the physics - no jitter), till a thrust into it stirs it up (see disturb())
+		size: 15,
+		rows: 2,
+		cols: 4,
+		layers: 0,
+		laundry: {
+			towels: [ // [width, height]s (flat - laid flat, dropped), how many, their colors
+				{ size: [48, 80], count: 2 }, // bath towels
+				{ size: [32, 48], count: 2 }, // hand towels
+				{ size: [24, 24], count: 3 } // washcloths
+			],
+			colors: [0xf2f0ea, 0x8fb3d9, 0xe7a9b8, 0xe9d68a, 0x9fbf9a, 0xd9d4ca],
+			// textures (/maps/one/...), tinted with a color: null - just the color (plain). towels and
+			// garments each pick one of their own, at random
+			textures: [null, null, "cloth.jpg", "bluefab.jpg", "yellowcloth.jpg"],
+			garmentTextures: [null, "cloth.jpg", "bluecloth.jpg", "bluefab.jpg", "yellowcloth.jpg", "shirt.jpg"],
+			garments: { // single-cloth ones (see zero.base.clothes - sleeveless tops, a skirt...): on top
+				count: 4,
+				names: [["ribs", "jumper"], ["ribs", "jersey"], ["ribs", "tunic"], ["ribs", "pinafore"],
+					["pelvis", "skirt"], ["ribs", "apron"], ["neck", "cape"]]
+			},
+			garmentColors: [0x2d3b55, 0x8a2f2f, 0x3f6b4a, 0xc9a227, 0x6b4a8a, 0x222222, 0xd8d0c0],
+			interval: 450, // (ms between drops)
+			restAfter: 1500, // (ms after a piece lands till it rests - and after a disturbance, till they all do: see Clutter.rest())
+			drop: 25, // (how high over it they're dropped)
+			cloth: { // every piece's physics (Cloth opts)
+				collideCloth: true,
+				// (people's colliders - see zero.base.clothes.colliders - passed through: an arm swinging
+				// into the pile flung cloth across the room. a thrust stirs it up instead: see disturb())
+				ignore: ["left", "right", "pelvis", "arms", "head", "torso"],
+				margin: 1.2,
+				relDamping: 0.15,
+				tweaks: { kDF: 1, kCHR: 1, kDP: 0.03 }
+			}
+		}
+	},
 	trash: { // a heap of junk (no basic shapes - just zero.base.junk: bags, peels, a fish skeleton,
 		// leftovers...), flies, and a stink
 		scuff: "dirty",

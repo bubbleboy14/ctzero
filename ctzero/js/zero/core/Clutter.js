@@ -10,6 +10,16 @@ zero.core.Clutter = CT.Class({
 		sphere: "SphereGeometry"
 //		cylinder: "CylinderGeometry" // "Faceless geometries are not supported" :'(
 	},
+	// where the pile is: its opts' position - fixed, and a fresh copy (not safePos(): that's its
+	// placer's live position, and as a room structural it gets positioners - see Room.setBounds() -
+	// that moved it, so laundry dropped a few seconds in landed in the middle of the room)
+	pilePos: function() {
+		const p = this.opts.position || [0, 0, 0];
+		return { x: p[0], y: p[1], z: p[2] };
+	},
+	// (nothing to bound: its pieces are physics. and Thing's - see Room.setBounds(), which calls it
+	// on every structural - gave it positioners, which moved it - see pilePos())
+	setBounds: function() {},
 	rig: function(p) {
 		const oz = this.opts;
 		return zero.core.ammo.rigid(oz.mass, p, this.getDims(), null,
@@ -34,7 +44,7 @@ zero.core.Clutter = CT.Class({
 		return CT.data.choice(this.lookMats);
 	},
 	buildLayer: function(layer) {
-		const oz = this.opts, p = this.safePos(),
+		const oz = this.opts, p = this.pilePos(),
 			rz = oz.rows, cz = oz.cols,
 			s = oz.size, s2 = s / 2, y = p.y + s * layer,
 			r0 = p.z - s2 * rz, c0 = p.x - s2 * cz,
@@ -76,7 +86,7 @@ zero.core.Clutter = CT.Class({
 	// one at a time (a fifth of a second apart, from a little over the pile), so they land in a
 	// heap (rather than starting stacked up into the ceiling)
 	buildJunk: function() {
-		const oz = this.opts, jz = oz.junk, p = this.safePos(),
+		const oz = this.opts, jz = oz.junk, p = this.pilePos(),
 			top = p.y + oz.size * oz.layers + 20, w = oz.size * oz.cols / 2, d = oz.size * oz.rows / 2;
 		for (let i = 0; i < jz.count; i++)
 			setTimeout(() => this.removed || this.junkRig(CT.data.choice(jz.names), {
@@ -89,14 +99,123 @@ zero.core.Clutter = CT.Class({
 		this.pile = [];
 		this.junk = [];
 		this.softs = [];
+		this.cloths = [];
+		this.frames = [];
 		for (let i = 0; i < this.opts.layers; i++)
 			this.buildLayer(i);
 		this.opts.junk && this.buildJunk();
+		this.opts.laundry && this.buildLaundry();
+	},
+	// laundry (see zero.base.clutter.laundry): free cloths (see Cloth's opts.free), dropped one at a
+	// time - towels, biggest first, then the garments, on top - then, restAfter (ms - 2000) after the
+	// last drop, rested (see rest(): out of the physics, holding their shape) till something stirs
+	// them (disturb() - which rests them again restAfter later)
+	buildLaundry: function() {
+		const lz = this.opts.laundry, pieces = [], area = t => t.size[0] * t.size[1];
+		lz.towels.slice().sort((a, b) => area(b) - area(a)).forEach(t => {
+			for (let i = 0; i < t.count; i++)
+				pieces.push(this.towel(t.size));
+		});
+		for (let i = 0; i < lz.garments.count; i++)
+			pieces.push(this.garment(CT.data.choice(lz.garments.names)));
+		pieces.filter(p => p).forEach((pc, i) => setTimeout(() => this.removed || this.dropCloth(pc, i), i * lz.interval));
+		// (each rests restAfter after it's dropped - shallow: still solid, for the next ones to land
+		// on - see dropCloth(); then, once the last has, they all rest deep: out of the physics)
+		this._restTimer = setTimeout(this.rest, (pieces.length - 1) * lz.interval + this.restDelay() + 200);
+	},
+	restDelay: function() { // (a dropped cloth's soft body's made ~500ms after it's dropped - see Cloth.onready())
+		return 500 + (this.opts.laundry.restAfter || 1500);
+	},
+	// a look for a piece of laundry: a texture (or none) from textures, tinted a color from colors
+	clothLook: function(textures, colors) {
+		const tx = CT.data.choice(textures || [null]), look = {
+			material: { color: CT.data.choice(colors), side: THREE.DoubleSide }
+		};
+		tx && (look.texture = "/maps/one/" + tx);
+		return look;
+	},
+	towel: function(size) { // (a flat patch - see Cloth)
+		const lz = this.opts.laundry;
+		return CT.merge({
+			width: size[0],
+			height: size[1],
+			flatDim: "y",
+			displacement: { x: 0, y: 0, z: 0 }
+		}, this.clothLook(lz.textures, lz.colors), lz.cloth);
+	},
+	// a garment's cloth (its template's - see zero.base.clothes - [area, name]), loose: no pins (no
+	// one's wearing it), centered on its drop spot, in a random color
+	garment: function(which) {
+		const lz = this.opts.laundry, tmp = zero.base.clothes[which[0]] && zero.base.clothes[which[0]][which[1]],
+			part = tmp && (tmp.parts || []).find(p => p.thing == "Cloth");
+		if (!part) return this.log("garment(): no cloth in", which.join("."));
+		const copts = JSON.parse(JSON.stringify(part));
+		["pins", "pinned", "extraPins", "anchorPoints", "ignore", "postTweaks", "name", "bone", "position"].forEach(k => delete copts[k]);
+		copts.panels || (copts.displacement = { x: 0, y: -(copts.height || 0) / 2, z: 0 });
+		copts.tweaks = CT.merge(lz.cloth.tweaks, copts.tweaks); // (the pile's grip and give, over its own)
+		delete copts.texture;
+		return CT.merge(this.clothLook(lz.garmentTextures, lz.garmentColors), {
+			margin: Math.max(lz.cloth.margin, copts.margin || 0)
+		}, copts, lz.cloth);
+	},
+	// a cloth, dropped (at random over its footprint, lz.drop over its base) - placed by a frame of
+	// its own (turned at random - a garment lands any which way): a plain object in the world, at
+	// the pile's spot (not a part of the pile - see pilePos()), removed with it (see onremove())
+	dropCloth: function(copts, i) {
+		const oz = this.opts, lz = oz.laundry, w = oz.size * oz.cols, d = oz.size * oz.rows,
+			p = this.pilePos(), frame = new THREE.Object3D();
+		frame.position.set(p.x + CT.data.random(w) - w / 2, p.y + lz.drop, p.z + CT.data.random(d) - d / 2);
+		frame.rotation.set(copts.panels ? Math.PI / 2 : 0, CT.data.random(Math.PI * 2, true), 0);
+		zero.core.camera.scene.add(frame);
+		frame.updateMatrixWorld(true);
+		this.frames.push(frame);
+		const cloth = this.attach(CT.merge({
+			name: "laundry" + i,
+			thing: "Cloth",
+			free: true,
+			frame: frame
+		}, copts));
+		this.cloths.push(cloth);
+		setTimeout(() => cloth.removed || zero.core.ammo.rest(cloth.thring), this.restDelay()); // (landed - shallow. no soft body yet: see rest())
+	},
+	// (deep - see ammo.rest()) - any piece without its soft body yet (still building - see
+	// Cloth.onready()) gets another try, shortly (a few times)
+	rest: function(tries) {
+		if (this.removed) return;
+		let pending = false;
+		this.rested = true;
+		this.cloths.forEach(function(c) {
+			if (c.removed) return;
+			if (!(c.thring && c.thring.userData.physicsBody))
+				pending = true;
+			else
+				zero.core.ammo.rest(c.thring, true);
+		});
+		tries = (typeof tries == "number") ? tries : 0;
+		if (pending && tries < 10)
+			this._restTimer = setTimeout(() => this.rest(tries + 1), 500);
+	},
+	// stirred up (eg a thrust into it - see Thruster.touch()): its pieces back in the physics - just
+	// solid (to land on), but for those near pos: woken, and pushed - then all deep at rest again,
+	// restAfter later
+	disturb: function(pos) {
+		const ammo = zero.core.ammo, reach = 30;
+		if (!this.opts.laundry) return;
+		clearTimeout(this._restTimer);
+		this.rested = false;
+		this.cloths.forEach(function(c) {
+			if (c.removed || !c.thring) return;
+			const bs = c.thring.geometry && c.thring.geometry.boundingSphere,
+				near = !bs || bs.center.distanceTo(pos) < bs.radius + reach;
+			ammo.wake(c.thring, !near);
+			near && ammo.nudge(c.thring, pos, reach, 60);
+		});
+		this._restTimer = setTimeout(this.rest, this.opts.laundry.restAfter || 1500);
 	},
 	// flies (a menagerie - see zero.base.fauna.fly), around the pile: kept to a hidden box over it.
 	// both are its own parts (removed with it - see onremove()), the flies ticked by it (tick())
 	buildFlies: function() {
-		const oz = this.opts, r = zero.core.current.room, p = this.safePos(),
+		const oz = this.opts, r = zero.core.current.room, p = this.pilePos(),
 			w = oz.size * oz.cols + 40, d = oz.size * oz.rows + 40, h = oz.size * (oz.layers || 1) + 60,
 			floor = (r && r.bounds) ? r.bounds.min.y : p.y - oz.size;
 		this.swarmbox = this.attach({
@@ -144,7 +263,7 @@ zero.core.Clutter = CT.Class({
 			name: "stink",
 			kind: "particles",
 			thing: "Particles",
-			position: [0, (r && r.bounds) ? r.bounds.min.y - this.safePos().y + oz.size : 0, 0]
+			position: [0, (r && r.bounds) ? r.bounds.min.y - this.pilePos().y + oz.size : 0, 0]
 		});
 	},
 	onready: function() {
@@ -154,8 +273,10 @@ zero.core.Clutter = CT.Class({
 		(this.opts.stink || this.opts.flies) && this.regTicker();
 	},
 	onremove: function() {
+		clearTimeout(this._restTimer);
 		(this.pile || []).forEach(zero.core.ammo.delRigid);
 		(this.softs || []).forEach(zero.core.ammo.delSoft);
+		(this.frames || []).forEach(f => zero.core.camera.scene.remove(f)); // (laundry's - see dropCloth())
 		(this.junk || []).forEach(j => j.removed || j.remove()); // (its flies, swarmbox, stink: its parts)
 		(this.opts.stink || this.opts.flies) && this.unregTicker();
 	},

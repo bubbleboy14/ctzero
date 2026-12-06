@@ -355,7 +355,7 @@ zero.core.ammo = {
 		// already gone (eg a frame shared by a garment's cloths - see Cloth.onremove())
 		if (!pb) return;
 		if (group == "softs")
-			_.physicsWorld.removeSoftBody(pb);
+			ud.deepRest || _.physicsWorld.removeSoftBody(pb); // (deep at rest: already out - see rest())
 		else
 			_.physicsWorld.removeRigidBody(pb);
 		Ammo.destroy(pb);
@@ -928,7 +928,10 @@ zero.core.ammo = {
 				* consts.gravityConstant * (coz.gravity - 1), 0);
 		Ammo.castObject(softBody, Ammo.btCollisionObject).getCollisionShape().setMargin(m * 3);
 		// opts.ignore: collider groups (see _.groups) this cloth passes through
-		_.physicsWorld.addSoftBody(softBody, 1, (coz.ignore || []).reduce((m, g) => m & ~_.groups[g], -1));
+		udata.addMask = (coz.ignore || []).reduce((m, g) => m & ~_.groups[g], -1); // (see wake())
+		delete udata.deepRest;
+		delete udata.restIms;
+		_.physicsWorld.addSoftBody(softBody, 1, udata.addMask);
 		udata.physicsBody = softBody;
 		udata.resetter = cloth.resetter;
 		if (anchor && !Array.isArray(anchor)) { // for leap() and settle()
@@ -940,8 +943,77 @@ zero.core.ammo = {
 			udata.relDamping = coz.relDamping;
 		softBody.setActivationState(_.STATE.DISABLE_DEACTIVATION);
 		_.softs.push(cloth.thring);
-		anchor && ammo.anchor(cloth, anchor, anchorPoints, afriction);
+		// (opts.free: its frame just places it - no anchors, no pins: eg laundry, dropped in a heap)
+		anchor && !coz.free && ammo.anchor(cloth, anchor, anchorPoints, afriction);
 		return softBody;
+	},
+	// a soft body at rest (eg a laundry pile's pieces - see Clutter): every node's mass zeroed
+	// (remembered - see wake()) and its velocity too - it holds its shape, and things still land
+	// on it (it's still in the world: solid). deep: out of the world altogether, and no longer
+	// updated (see tick()) - nothing to it at all (zeroed mass alone still left bullet checking
+	// it against everything else it touched, every step). (pinned nodes stay pinned through it)
+	rest: function(s, deep) {
+		const _ = zero.core.ammo._, ud = s && s.userData, sb = ud && ud.physicsBody;
+		if (!sb) return;
+		if (!ud.restIms) {
+			const nodes = sb.get_m_nodes(), still = new Ammo.btVector3(0, 0, 0), ims = ud.restIms = [];
+			for (let i = 0; i < nodes.size(); i++) {
+				const n = nodes.at(i);
+				ims.push(n.get_m_im());
+				sb.setMass(i, 0);
+				n.set_m_v(still);
+			}
+			Ammo.destroy(still);
+		}
+		if (deep && !ud.deepRest) {
+			ud.deepRest = true;
+			_.physicsWorld.removeSoftBody(sb);
+			CT.data.remove(_.softs, s);
+		}
+	},
+	// (a rested soft body - see rest()) back in the world if it was deep in it, and - unless
+	// solidOnly (just there to land on) - its nodes' masses back
+	wake: function(s, solidOnly) {
+		const _ = zero.core.ammo._, ud = s && s.userData, sb = ud && ud.physicsBody, ims = ud && ud.restIms;
+		if (!sb) return;
+		if (ud.deepRest) {
+			delete ud.deepRest;
+			_.physicsWorld.addSoftBody(sb, 1, ("addMask" in ud) ? ud.addMask : -1);
+			_.softs.push(s);
+		}
+		if (solidOnly || !ims) return;
+		ims.forEach((im, i) => im && sb.setMass(i, 1 / im));
+		delete ud.restIms;
+	},
+	// a soft body's nodes within radius of pos (world), pushed away from it (and up a little) at
+	// speed - eg a thrust into a laundry pile (see Clutter.disturb())
+	nudge: function(s, pos, radius, speed) {
+		const sb = s && s.userData.physicsBody;
+		if (!sb) return;
+		const nodes = sb.get_m_nodes(), v = new Ammo.btVector3(0, 0, 0), d = new THREE.Vector3();
+		for (let i = 0; i < nodes.size(); i++) {
+			const n = nodes.at(i), x = n.get_m_x();
+			d.set(x.x() - pos.x, x.y() - pos.y, x.z() - pos.z);
+			const len = d.length();
+			if (len > radius || !n.get_m_im()) continue;
+			d.multiplyScalar((len ? 1 / len : 0) * speed * (1 - len / radius)).y += speed * 0.4;
+			v.setValue(d.x, d.y, d.z);
+			n.set_m_v(v);
+		}
+		Ammo.destroy(v);
+	},
+	// the fastest any of a soft body's nodes is moving
+	maxSpeed: function(s) {
+		const sb = s && s.userData.physicsBody;
+		if (!sb) return 0;
+		const nodes = sb.get_m_nodes();
+		let i, v, sp, max = 0;
+		for (i = 0; i < nodes.size(); i++) {
+			v = nodes.at(i).get_m_v();
+			sp = v.x() * v.x() + v.y() * v.y() + v.z() * v.z();
+			sp > max && (max = sp);
+		}
+		return Math.sqrt(max);
 	},
 	vector: function(x, y, z) {
 		return new Ammo.btVector3(x, y, z);

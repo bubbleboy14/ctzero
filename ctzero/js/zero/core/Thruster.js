@@ -157,7 +157,13 @@ zero.core.Thruster = CT.Class({
 		this.set("unthrust");
 	},
 	touch: function(side) {
-		var per = this.body.person, held = per.held(side), zcc = zero.core.current, near;
+		var per = this.body.person, held = per.held(side), zcc = zero.core.current, near, hand, pile;
+		// (you) thrusting into a laundry pile stirs it up (see Clutter.disturb())
+		if (per == zcc.person && zcc.room && zcc.room.nearKind) {
+			hand = this.body.torso.hands[side].position(null, true);
+			pile = zcc.room.nearKind("clutter", hand, 60);
+			pile && pile.opts.laundry && pile.disturb(hand);
+		}
 		if (held)
 			return held.touch(per.target);
 		// empty-handed (and it's you - not in a game, for now): pick up whatever carryable the hand
