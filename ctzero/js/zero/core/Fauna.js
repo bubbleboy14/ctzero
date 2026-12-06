@@ -517,7 +517,7 @@ zero.core.Fauna.hunters = {
 	spider: ["ant"]
 };
 zero.core.Fauna.setter = "menagerie";
-zero.core.Fauna.kinds = ["horse", "moth", "snake", "spider", "ant", "centipede", "lizard", "cow", "eel", "fish", "bee", "wasp", "rat", "bat", "bird", "cat", "dog", "pig", "sheep", "chicken", "bunny"];
+zero.core.Fauna.kinds = ["horse", "moth", "fly", "snake", "spider", "ant", "centipede", "lizard", "cow", "eel", "fish", "bee", "wasp", "rat", "bat", "bird", "cat", "dog", "pig", "sheep", "chicken", "bunny"];
 zero.core.Fauna.Menagerie = CT.Class({
 	CLASSNAME: "zero.core.Fauna.Menagerie",
 	kinds: zero.core.Fauna.kinds,

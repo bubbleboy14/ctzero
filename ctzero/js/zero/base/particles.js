@@ -189,6 +189,24 @@ zero.base.particles = {
 			side: THREE.DoubleSide
 		}
 	},
+	stink: { // a low, lingering, sickly green-brown haze (eg over a trash pile - see Clutter)
+		count: 8,
+		size: 14,
+		sizeVariance: 10,
+		velocity: [0, 3, 0],
+		velVariance: [5, 1, 5],
+		dissolve: 0.06,
+		grow: 0.12,
+		drip: true,
+		pmat: {
+			opacity: 0,
+			alphaTest: 0.05,
+			color: 0x7d8a3a,
+			transparent: true,
+			depthWrite: false,
+			side: THREE.DoubleSide
+		}
+	},
 	fog: {
 		count: 6,
 //		drip: true,

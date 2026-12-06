@@ -375,6 +375,64 @@ zero.core.ammo = {
 		zero.core.ammo.unRigid(r);
 		zero.core.camera.scene.remove(r);
 	},
+	delSoft: function(s) { // (a soft volume - see softVolume())
+		zero.core.ammo.unSoft(s);
+		zero.core.camera.scene.remove(s);
+		s.geometry && s.geometry.dispose();
+	},
+	// a soft volume (eg a trash bag - see Clutter's junk): a low-poly sphere (radius r, at p, its
+	// shape stretched by vopts.stretch [x, y, z]), its vertices nodes joined by its edges
+	// (CreateFromTriMesh - node i is vertex i), kept puffed up by pressure (kPR) - so it slumps,
+	// sags and squishes. a free soft body (no frame, no pins): just bullet's own damping (kDP),
+	// colliding with rigids and other soft bodies. returns its mesh (in the scene, its vertices
+	// moved every tick like a cloth's - see tickSoft()); delSoft() it to remove it. vopts:
+	// stretch, segs ([around, up]), mass, pressure, stiffness (links: kLST), friction (kDF), damping
+	// (kDP), margin (its collision margin - big: see below) - pressure scales with its size and mass: tune it per use
+	softVolume: function(p, r, mat, vopts) {
+		const zc = zero.core, ammo = zc.ammo, _ = ammo._, vz = CT.merge(vopts, {
+			stretch: [1, 1, 1],
+			segs: [10, 7],
+			mass: 1,
+			pressure: 250,
+			stiffness: 0.5,
+			friction: 0.6,
+			damping: 0.05,
+			margin: 3
+		}), st = vz.stretch, xs = [];
+		let i, geo = new THREE.BufferGeometry().fromGeometry(new THREE.SphereGeometry(r, vz.segs[0], vz.segs[1]));
+		geo.removeAttribute("normal"); // (just positions - so the seam and poles' duplicates merge)
+		geo.removeAttribute("uv");
+		geo = THREE.BufferGeometryUtils.mergeVertices(geo);
+		const pos = geo.attributes.position, faces = Array.from(geo.index.array);
+		for (i = 0; i < pos.count; i++) { // (in the world, like a cloth's: the nodes are)
+			pos.setXYZ(i, pos.getX(i) * st[0] + p.x, pos.getY(i) * st[1] + p.y, pos.getZ(i) * st[2] + p.z);
+			xs.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+		}
+		const sb = _.softBodyHelpers.CreateFromTriMesh(_.physicsWorld.getWorldInfo(),
+			_.heap("volxs", xs, "HEAPF32"), _.heap("volfaces", faces, "HEAP32"), faces.length / 3, false),
+			cfg = sb.get_m_cfg(), mtl = sb.get_m_materials().at(0);
+		cfg.set_viterations(10);
+		cfg.set_piterations(10);
+		cfg.set_citerations(4); // (collision iterations - firmer contacts)
+		cfg.set_kCHR(1); // (rigid contact hardness: all the way - no sinking into the floor)
+		cfg.set_collisions(0x11); // (SDF_RS | VF_SS: rigids, and other soft bodies - eg a heap of bags)
+		cfg.set_kDF(vz.friction);
+		cfg.set_kDP(vz.damping);
+		cfg.set_kPR(vz.pressure);
+		mtl.set_m_kLST(vz.stiffness);
+		mtl.set_m_kAST(vz.stiffness);
+		sb.setTotalMass(vz.mass, false);
+		// (a big margin - contacts start this far out, so its nodes are caught before they're through)
+		Ammo.castObject(sb, Ammo.btCollisionObject).getCollisionShape().setMargin(vz.margin);
+		_.physicsWorld.addSoftBody(sb, 1, -1);
+		sb.setActivationState(_.STATE.DISABLE_DEACTIVATION);
+		geo.computeVertexNormals();
+		const mesh = new THREE.Mesh(geo, mat);
+		mesh.userData.physicsBody = sb;
+		zc.camera.scene.add(mesh);
+		_.softs.push(mesh);
+		return mesh;
+	},
 	// dt is in ms (zero.core.util's dt) - bullet wants seconds. (it used to get ms: asking for
 	// ~16.7s per frame, capped at 10 fixed 1/60s steps, ran physics ~10x faster than real time
 	// at ~10x the cost - which also made gravity look ~100x stronger than its -9.8)

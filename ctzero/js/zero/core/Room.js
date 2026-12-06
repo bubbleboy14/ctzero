@@ -780,31 +780,35 @@ zero.core.Room = CT.Class({
 			x2 = rz.x * 2, y2 = rz.y * 2, z2 = rz.z * 2,
 			tmat = zc.util.transMat(),
 			rig = (p, s) => rigid(0, p, s, null, tmat);
+		// the floor and walls: thick slabs (T), out past the room's bounds - their inner faces right
+		// at them. (they were 1 thick, centered there: fast things - eg a dropped soft body, its
+		// nodes moving ~5 units a step - went right through)
+		const T = 60, T2 = T / 2;
 		this.asurfs = [
 			rig({
-				x: 0, y: bmin.y, z: 0
+				x: 0, y: bmin.y - T2, z: 0
 			}, {
-				x: x2, y: 1, z: z2
+				x: x2 + 2 * T, y: T, z: z2 + 2 * T
 			}),
 			rig({
-				x: bmin.x, y: 0, z: 0
+				x: bmin.x - T2, y: 0, z: 0
 			}, {
-				x: 1, y: y2, z: z2
+				x: T, y: y2, z: z2 + 2 * T
 			}),
 			rig({
-				x: bmax.x, y: 0, z: 0
+				x: bmax.x + T2, y: 0, z: 0
 			}, {
-				x: 1, y: y2, z: z2
+				x: T, y: y2, z: z2 + 2 * T
 			}),
 			rig({
-				x: 0, y: 0, z: bmin.z
+				x: 0, y: 0, z: bmin.z - T2
 			}, {
-				x: x2, y: y2, z: 1
+				x: x2, y: y2, z: T
 			}),
 			rig({
-				x: 0, y: 0, z: bmax.z
+				x: 0, y: 0, z: bmax.z + T2
 			}, {
-				x: x2, y: y2, z: 1
+				x: x2, y: y2, z: T
 			})
 		];
 		this.asolids = this.solidify(rig);

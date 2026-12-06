@@ -6,6 +6,19 @@ zero.base.fauna = {
 		flying: true,
 		scale: [0.4, 0.4, 0.4]
 	},
+	fly: { // a housefly: tiny, black, twitchy (eg around a trash pile - see zero.base.clutter.trash)
+		bob: 3,
+		wings: 2,
+		eyes: 2,
+		headScale: 0.7,
+		flying: true,
+		body: "black",
+		head: "black",
+		eye: "red",
+		wing: "gray",
+		leg: "black",
+		scale: [0.15, 0.15, 0.15]
+	},
 	bee: {
 		bob: 2,
 		legs: 6,
