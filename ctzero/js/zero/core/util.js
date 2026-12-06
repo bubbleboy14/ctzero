@@ -480,7 +480,10 @@ zero.core.util = {
 		texture: "/maps/one/scuffs.png"
 	},
 	scuffKinds: {
-		scuffed: {}, // (the defaults: scrapes, scratches, marks, smudges)
+		scuffed: {}, // (the defaults: scrapes, scratches, marks, smudges - heavy: eg a moldy, trashed place)
+		worn: { // the same, lighter - just lived in (eg a cheap studio)
+			amount: 0.4
+		},
 		dirty: { // blotchy stains and ground-in grime (eg a rug that's seen some spills)
 			size: 140,
 			texture: "/maps/one/dirt.png"
