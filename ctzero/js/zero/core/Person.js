@@ -218,11 +218,44 @@ zero.core.Person = CT.Class({
 		}, false, false, null, false, false, glopo);
 	},
 	held: function(side, handFallback) {
-		var og = this.opts.gear, ikey = og.held && og.held[side];
+		var og = this.opts.gear, ikey = og && og.held && og.held[side]; // (eg an automaton: no gear)
 		if (ikey)
 			return zero.core.Thing.get(ikey);
 		if (handFallback)
 			return this.body.torso.hands[side];
+	},
+	// hold an item that isn't in the db - eg a tape off a shelf (see zero.core.Tape): the
+	// normal held gear (gear.held[side] - just a fakeKey), its data handed straight to the
+	// body (hold() would load it by key). (nothing's saved in play: gear's only persisted in a
+	// game, where items are the game's - keyed.) returns the side, if there's a free hand
+	carry: function(iopts, side) {
+		var key, g = this.opts.gear;
+		side = side || this.freeHand();
+		if (!side) return;
+		key = "carried_" + side + "_" + Date.now();
+		g.held = g.held || {};
+		g.held[side] = key;
+		this.body.equipper(side, true)(CT.merge({
+			fakeKey: key,
+			thing: "Item"
+		}, iopts));
+		return side;
+	},
+	// (home: back where it came from - eg a tape, its shelf: see zero.core.Tape.home())
+	uncarry: function(side, home) {
+		var item = this.held(side), oz = item && item.opts;
+		if (!item) return;
+		this.unhold(side);
+		home && oz.home && zero.core.Tape.home(oz.item, oz.home);
+	},
+	// whatever's held that came from somewhere here (a home - eg a tape, its shelf), put back
+	// (eg as we leave the zone: see Room.eject())
+	putBack: function() {
+		if (!this.opts.gear) return;
+		["left", "right"].forEach(side => {
+			var item = this.held(side);
+			item && item.opts.home && this.uncarry(side, true);
+		});
 	},
 	holding: function(name, asitem) {
 		var side, item;

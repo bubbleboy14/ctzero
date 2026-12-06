@@ -5,7 +5,7 @@ zero.core.Room = CT.Class({
 		objects: 0
 	},
 	_tickers: [],
-	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave", "oven"],
+	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "washer", "dryer", "fan", "fridge", "microwave", "oven", "vcr"],
 	_fixtures: ["gate", "sink", "toilet", "bathtub", "carpentry", "mirror"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
@@ -15,7 +15,7 @@ zero.core.Room = CT.Class({
 	_wallerers: ["wall", "gate"],
 	_controllable: ["elevator", "waterheater", "washer", "dryer", "microwave", "oven", "toilet", "sink", "bathtub"],
 	_togglable: ["waterheater", "washer", "dryer", "microwave", "oven", "toilet", "sink", "bathtub"],
-	_usable: ["computer"],
+	_usable: ["computer", "vcr"],
 	_openable: ["gate", "washer", "dryer", "fridge", "microwave", "oven", "toilet"],
 	_interactives: {
 		brittle: ["boulder", "stala"],
@@ -111,6 +111,7 @@ zero.core.Room = CT.Class({
 	eject: function(person, port, remove) {
 		var bod = person.body, wall = port && port.opts.wall,
 			sz = bod.springs, pz = bod.positioners, dist = 500; // revise
+		person.putBack(); // (whatever's held from here - eg a tape - goes back: see Person.carry())
 		person.body.setFriction(false, true);
 		person.unride();
 		if (wall == 0) {
@@ -562,6 +563,21 @@ zero.core.Room = CT.Class({
 				receiveShadow: opts.shadows && !side.noshad
 			}));
 		});
+	},
+	// the nearest of a kind (eg "vcr") to pos (world), within dist - else undefined
+	nearKind: function(kind, pos, dist) {
+		var name, thing, d, near;
+		if (!this[kind]) return;
+		for (name in this[kind]) {
+			thing = this[kind][name];
+			if (!thing || !thing.isReady()) continue;
+			d = thing.position(null, true).distanceTo(pos);
+			if (d < dist) {
+				dist = d;
+				near = thing;
+			}
+		}
+		return near;
 	},
 	elecBase: function(cat) {
 		var appz = this.opts.electrical.appliances;

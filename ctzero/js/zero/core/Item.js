@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -53,6 +53,23 @@ zero.core.Item = CT.Class({
 		var unlocker = zero.core.current.unlocker;
 		unlocker && unlocker(this) && this.unhold();
 	},
+	// a tape (see zero.core.Tape), carried: into the vcr in reach, which plays it - else, if
+	// its shelf's in reach, back on it
+	insert: function() {
+		var zc = zero.core, per = this.person, oz = this.opts, side = this.hand(),
+			vcr = zc.current.room.nearKind("vcr", this.position(null, true), 60);
+		if (vcr) {
+			if (!vcr.insert({ item: oz.item, home: oz.home }))
+				return per.sayone(["there's already a tape in there", "it's got a tape in it"]);
+			return per.uncarry(side);
+		}
+		if (oz.home && !oz.home.removed && oz.home.isReady()
+			&& oz.home.position(null, true).distanceTo(this.position(null, true)) < 80) {
+			per.uncarry(side, true);
+			return per.sayone(["back on the shelf", "there we go"]);
+		}
+		per.sayone(["there's no vcr here", "where's the vcr?", "i need a vcr for this"]);
+	},
 	unhold: function() {
 		this.person.unhold(this.hand());
 	},
@@ -67,6 +84,7 @@ zero.core.Item = CT.Class({
 		this.quest && this.give(targets);
 		this.smasher && this.smash();
 		this.key && this.unlock();
+		this.tape && this.insert();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();

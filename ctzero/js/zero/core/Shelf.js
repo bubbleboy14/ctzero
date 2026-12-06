@@ -302,7 +302,9 @@ zero.core.Shelf = CT.Class({
 			const w = oz.width - 10, // TODO: configurize?
 				pos = i * 9, x = (pos % w) - w / 2,
 				lev = oz.levels - Math.floor(pos / w),
-				y = this["level" + lev].position().y + 8; // assume book....
+				// (its opts' position, not position(): postassemble() places items before the
+				// levels are built - eg items set in an environment, without positions)
+				y = this["level" + lev].opts.position[1] + 8; // assume book....
 			item.position = [x, y, 0];
 		}
 		this.attach(item);
@@ -311,14 +313,28 @@ zero.core.Shelf = CT.Class({
 		CT.data.remove(this.opts.items, item);
 		this.detach(item.name);
 	},
+	// its books (read one) and tapes (take one - see takeTape())
 	peruse: function() {
+		const books = Object.keys(this.book || {}), tapes = Object.keys(this.tape || {}),
+			label = name => (tapes.includes(name) ? "tape: " : "book: ") + name;
 		this.closeup();
 		CT.modal.choice({
-			prompt: "want to read a book?",
-			data: Object.keys(this.book),
-			cb: bookname => zero.core.current.person.touch(this[bookname],
-				this[bookname].read, null, this)
+			prompt: tapes.length ? (books.length ? "read a book, or take a tape?" : "want to take a tape?") : "want to read a book?",
+			data: books.concat(tapes).map(name => ({ name: label(name), item: name })),
+			cb: sel => tapes.includes(sel.item) ? this.takeTape(sel.item)
+				: zero.core.current.person.touch(this[sel.item], this[sel.item].read, null, this)
 		});
+	},
+	// a tape off the shelf, carried (Person.carry(): a temporary hold - it comes back here
+	// when you're done: see zero.core.Tape)
+	takeTape: function(name) {
+		const per = zero.core.current.person, tape = this[name],
+			item = this.opts.items.find(i => i.name == name);
+		if (!tape || !item) return;
+		per.touch(tape, () => {
+			if (!per.carry(zero.core.Tape.carriable(item, this))) return; // (no free hand)
+			this.removeItem(item);
+		}, null, this);
 	},
 	perusebutt: function() {
 		return CT.dom.button("peruse", this.peruse);
