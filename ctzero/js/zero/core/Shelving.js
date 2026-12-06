@@ -5,7 +5,10 @@
 // (not a center, as a Shelf's is), and the pieces are laid out around it, in its own space:
 // - pieces: [{ variety, x, y, z, ...any Shelf opts }]: x and z offset the piece's middle,
 //   y lifts its base off the floor (default 0) - its center's worked out from its height
-//   (see zero.core.Shelf.height()). a piece without a texture gets the ensemble's
+//   (see zero.core.Shelf.height()). a piece without a texture (of its own or its style's)
+//   gets the ensemble's
+// - style: a look (see zero.core.Shelf.style()) - the ensemble's own (eg a texture), and its
+//   pieces' (a piece's style is the ensemble's unless it names its own)
 // the pieces are real Shelfs (kind carpentry - sit on them, open them, peruse their items),
 // each reporting its world position (see Shelf.position()). vu.clix registers the pieces,
 // not the ensemble (see register()); to the room (bumping, surfaces - see getTop()), it's one
@@ -20,22 +23,40 @@ zero.core.Shelving = CT.Class({
 	// (eg from the furn builder) - the pieces that took the ensemble's texture (not their own)
 	setTexture: function(tx) {
 		this.opts.texture = tx;
-		this.pieces.forEach(p => p.opts.ownTexture || p.update({ texture: tx }));
+		this.pieces.forEach(p => p.ownsTexture() || p.update({ texture: tx }));
+	},
+	// (eg from the builder) - its own look, and its pieces' (those without their own style)
+	restyle: function(style) {
+		const zcs = zero.core.Shelf, oz = this.opts,
+			old = zcs.style(oz.variety, oz.style), nu = zcs.style(oz.variety, style);
+		for (const k in old)
+			(oz[k] === old[k]) && delete oz[k];
+		if (style)
+			oz.style = style;
+		else
+			delete oz.style;
+		for (const k in nu)
+			(k in oz) || (oz[k] = nu[k]);
+		this.pieces.forEach(p => p.opts.ownStyle || p.restyle(style, (oz.texture === undefined) ? null : oz.texture));
 	},
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts;
 		oz.pieces.forEach(function(pc, i) {
-			const popts = Object.assign({
-				texture: oz.texture
-			}, pc, {
-				name: pc.name || (pc.variety + i),
-				thing: "Shelf",
-				kind: "carpentry",
-				ensemble: true,
-				ownTexture: "texture" in pc,
-				fixture: oz.fixture,
-				position: [pc.x || 0, (pc.y || 0) + zero.core.Shelf.height(pc) / 2, pc.z || 0]
-			});
+			const style = pc.style || oz.style,
+				ps = zero.core.Shelf.style(pc.variety, style),
+				popts = Object.assign(("texture" in ps) ? {} : {
+					texture: oz.texture
+				}, pc, {
+					name: pc.name || (pc.variety + i),
+					style: style,
+					ownStyle: "style" in pc,
+					thing: "Shelf",
+					kind: "carpentry",
+					ensemble: true,
+					ownTexture: "texture" in pc,
+					fixture: oz.fixture,
+					position: [pc.x || 0, (pc.y || 0) + zero.core.Shelf.height(pc) / 2, pc.z || 0]
+				});
 			delete popts.x;
 			delete popts.y;
 			delete popts.z;
@@ -46,7 +67,7 @@ zero.core.Shelving = CT.Class({
 		this.pieces = this.opts.parts.filter(p => p.ensemble).map(p => this[p.name]);
 	},
 	init: function(opts) {
-		this.opts = opts = CT.merge(opts, zero.base.carpentry[opts.variety], {
+		this.opts = opts = CT.merge(opts, zero.core.Shelf.style(opts.variety, opts.style), zero.base.carpentry[opts.variety], {
 			pieces: [],
 			items: [],
 			sittable: false

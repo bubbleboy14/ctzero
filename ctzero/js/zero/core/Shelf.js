@@ -271,27 +271,92 @@ zero.core.Shelf = CT.Class({
 		return zero.core.Thing.prototype.position.call(this, position,
 			world || (!position && this.opts.ensemble));
 	},
+	// a look from templates.one.carpentry (see zero.core.Shelf.style()) - swapping the old one's
+	// looks for the new one's (and an ensemble piece's fallback, tex: its ensemble's texture)
+	// and rebuilding. (an instance value the old style also set goes with it - eg a texture
+	// picked in the builder over the style's)
+	restyle: function(style, tex) {
+		const zcs = zero.core.Shelf, oz = this.opts;
+		zcs.unfill(oz);
+		if (style)
+			oz.style = style;
+		else
+			delete oz.style;
+		if (tex !== undefined && !oz.ownTexture)
+			delete oz.texture;
+		Object.assign(oz, zcs.fill(oz));
+		if (tex !== undefined && !this.ownsTexture())
+			oz.texture = tex;
+		delete this.material; // (see preassemble(): a fresh one, from the new look)
+		this.refresh();
+		oz.items.forEach(this.placeItem); // (refresh() doesn't postassemble())
+	},
+	// whether its texture's its own (an instance texture, or its style's) - else, for an ensemble
+	// piece, it takes its ensemble's (see zero.core.Shelving)
+	ownsTexture: function() {
+		const oz = this.opts;
+		return oz.ownTexture || ("texture" in zero.core.Shelf.style(oz.variety, oz.style));
+	},
 	init: function(opts) {
-		const bs = zero.base.carpentry[opts.variety];
-		opts.legs = CT.merge(this.opts.legs, bs.legs, {
-			width: 4,
-			length: 40,
-			full: true
-		});
-		this.opts = opts = CT.merge(opts, bs, {
-			levels: 1,
-			width: 40,
-			depth: 40,
-			spacing: 20,
-			thickness: 4,
-			panel: 2, // the back/front/sides' thickness
-			sides: false, // |true|tall
-			front: false, // |true|tall
-			back: false,  // |true|tall
-			items: []
-		}, this.opts);
+		this.opts = opts = zero.core.Shelf.fill(opts, this.opts);
 	}
 }, zero.core.Thing);
+
+// carpentry looks (variety -> style -> opts), filled in by one (templates.one.carpentry) -
+// as zero.core.Appliance.templates are, but keyed by style (opts.style), since a carpentry
+// variety is already the kind of furniture (zero.base.carpentry: its structure)
+zero.core.Shelf.styles = {};
+zero.core.Shelf.style = function(variety, style) {
+	const vz = style && zero.core.Shelf.styles[variety];
+	return (vz && vz[style]) || {};
+};
+zero.core.Shelf.defaults = function() {
+	return {
+		levels: 1,
+		width: 40,
+		depth: 40,
+		spacing: 20,
+		thickness: 4,
+		panel: 2, // the back/front/sides' thickness
+		sides: false, // |true|tall
+		front: false, // |true|tall
+		back: false,  // |true|tall
+		items: []
+	};
+};
+zero.core.Shelf.legDefaults = {
+	width: 4,
+	length: 40,
+	full: true
+};
+zero.core.Shelf.nested = ["legs", "top"]; // (merged a level down - eg a style's legs.texture over a preset's legs.length)
+// opts over its style over its variety's preset over the defaults (over under: eg Thing's)
+zero.core.Shelf.fill = function(opts, under) {
+	const zcs = zero.core.Shelf, bs = zero.base.carpentry[opts.variety] || {},
+		st = zcs.style(opts.variety, opts.style),
+		filled = CT.merge(opts, st, bs, zcs.defaults(), under);
+	filled.legs = CT.merge(opts.legs || (under && under.legs), st.legs, bs.legs, zcs.legDefaults);
+	if (filled.top && typeof filled.top == "object") // (not top: false)
+		filled.top = CT.merge(opts.top, st.top, bs.top);
+	return filled;
+};
+// strips (in place) what fill() added - whatever's the same as its style's, preset's, or the
+// defaults' - leaving the instance's own (see restyle())
+zero.core.Shelf.unfill = function(oz) {
+	const zcs = zero.core.Shelf, bs = zero.base.carpentry[oz.variety] || {},
+		st = zcs.style(oz.variety, oz.style), dz = zcs.defaults(),
+		strip = function(o, layers) {
+			for (const k in o)
+				if (layers.some(l => l && (k in l) && l[k] === o[k]))
+					delete o[k];
+		};
+	zcs.nested.forEach(function(k) {
+		oz[k] && typeof oz[k] == "object" && strip(oz[k],
+			[st[k], bs[k], (k == "legs") && zcs.legDefaults]);
+	});
+	strip(oz, [st, bs, dz]);
+	zcs.nested.forEach(k => oz[k] && typeof oz[k] == "object" && !Object.keys(oz[k]).length && delete oz[k]);
+};
 
 // the class for a carpentry variety: Shelving for an ensemble (a preset with pieces), else Shelf
 zero.core.Shelf.thing = function(variety) {
@@ -300,11 +365,12 @@ zero.core.Shelf.thing = function(variety) {
 };
 
 // a piece's height (body: legs + back/sides - not a top slab), as preassemble() works it out,
-// from its opts over its variety's preset over the defaults (see init())
+// from its opts over its style over its variety's preset over the defaults (see fill())
 zero.core.Shelf.height = function(opts) {
 	const bs = zero.base.carpentry[opts.variety] || {}, dz = { levels: 1, spacing: 20, sides: false, back: false },
-		get = k => (k in opts) ? opts[k] : (k in bs) ? bs[k] : dz[k],
-		legs = Object.assign({ length: 40 }, bs.legs, opts.legs),
+		st = zero.core.Shelf.style(opts.variety, opts.style),
+		get = k => (k in opts) ? opts[k] : (k in st) ? st[k] : (k in bs) ? bs[k] : dz[k],
+		legs = Object.assign({ length: 40 }, bs.legs, st.legs, opts.legs),
 		levels = get("levels"), spacing = get("spacing"),
 		sheight = (levels - ((get("sides") == "tall") ? 0 : 1)) * spacing;
 	return legs.length + ((get("back") == "tall") ? sheight + spacing : sheight);
