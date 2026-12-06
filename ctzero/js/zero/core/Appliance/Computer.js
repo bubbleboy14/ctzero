@@ -71,8 +71,19 @@ zero.core.Appliance.Computer = CT.Class({
 	use: function() {
 		zero.core.Appliance.Computer.selectors.program(this.do, this.browse);
 	},
+	// casing: a look (eg { material, texture, scuff }) for every part but the screen - the stand,
+	// monitor, keyboard and keys (where a part doesn't set its own). (parts are cloned by now -
+	// see Thing.assemble() - so the template's own aren't touched)
+	encase: function(part) {
+		const cz = this.opts.casing;
+		for (const k in cz)
+			(k in part) || (part[k] = cz[k]);
+		part.parts && part.parts.forEach(this.encase);
+	},
 	preassemble: function() {
 		const oz = this.opts;
+		oz.keyboard && this.buildKeyboard();
+		oz.casing && oz.parts.forEach(this.encase);
 		oz.parts.push({
 			name: "screen",
 			planeGeometry: oz.screenDims,
@@ -81,7 +92,6 @@ zero.core.Appliance.Computer = CT.Class({
 				color: oz.screenColor
 			}
 		});
-		oz.keyboard && this.buildKeyboard();
 	},
 	_keyrow: function(z) {
 		const pz = [];
