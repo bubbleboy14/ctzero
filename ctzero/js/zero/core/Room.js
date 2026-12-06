@@ -564,6 +564,61 @@ zero.core.Room = CT.Class({
 			}));
 		});
 	},
+	// carryables (opts.carryable - eg a chair: see zero.base.carpentry): pick one up (see
+	// Person.pickUp()) and it's lifted out of the room (lift(): no longer bumped into, sat on,
+	// clicked), carried; set it down (Person.drop()) and it's placed back in (placePiece()) - wherever
+	// you put it, for this visit (the room's data isn't changed: next time, it's where it was)
+	// the nearest carryable to pos (world - eg a hand) within reach (across the floor - and not
+	// too far up or down), else undefined
+	carryable: function(pos, reach) {
+		var near, d, p, check = function(t) {
+			if (!t || !t.opts.carryable || t.opts.ensemble || t.removed || !t.isReady()) return;
+			p = t.position(null, true);
+			d = Math.hypot(p.x - pos.x, p.z - pos.z);
+			if (d < reach && Math.abs(p.y - pos.y) < 100) {
+				reach = d;
+				near = t;
+			}
+		};
+		Object.values(this.carpentry || {}).forEach(check);
+		this.objects.forEach(check);
+		return near;
+	},
+	// (a carryable) out of the room - returns its opts, to rebuild it from (see placePiece()), less
+	// what its build added (its parts)
+	lift: function(thing) {
+		var piece = Object.assign({}, thing.opts, { parts: [] });
+		// (not its build's hookups: the room assembling it - iterator - or where it went)
+		["iterator", "scene", "anchor"].forEach(k => delete piece[k]);
+		zero.core.click.unregister(thing);
+		if (this.objects.includes(thing))
+			this.removeObject(thing);
+		else
+			this.detach(thing.name);
+		this.resolidify();
+		return piece;
+	},
+	// (a carryable) back in the room, from its opts (see lift() - eg at a new position: see
+	// Person.drop()) - solid again once it's built. (onplace(thing): eg vu.clix registering it)
+	// (not place() - that's Thing's: positioning, as it builds)
+	placePiece: function(piece) {
+		var thing = piece.fixture ? this.attach(piece)
+			: this.addObject(piece, function() {}); // (a cb: not assembled() - the room's already built)
+		thing.onReady(() => {
+			thing.simpleBound();
+			setTimeout(this.resolidify, 300); // (after simpleBound()'s 200)
+			this.onplace && this.onplace(thing);
+		});
+		return thing;
+	},
+	// the physics' static boxes (see solidify()) again - eg a carryable's been moved
+	resolidify: function() {
+		var zc = zero.core, tmat;
+		if (!this._ammoized || !this.asolids || this.removed) return;
+		tmat = zc.util.transMat();
+		this.asolids.forEach(zc.ammo.delRigid);
+		this.asolids = this.solidify((p, sz) => zc.ammo.rigid(0, p, sz, null, tmat));
+	},
 	// the nearest of a kind (eg "vcr") to pos (world), within dist - else undefined
 	nearKind: function(kind, pos, dist) {
 		var name, thing, d, near;

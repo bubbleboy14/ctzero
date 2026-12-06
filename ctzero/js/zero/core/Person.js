@@ -249,13 +249,52 @@ zero.core.Person = CT.Class({
 		home && oz.home && zero.core.Item.home(oz.item, oz.home);
 	},
 	// whatever's held that came from somewhere here (a home - eg a tape, its shelf), put back
-	// (eg as we leave the zone: see Room.eject())
+	// (eg as we leave the zone: see Room.eject()) - and a carried piece (eg a chair - see
+	// pickUp()) let go: the room's data never changed, so it's where it was next time
 	putBack: function() {
 		if (!this.opts.gear) return;
 		["left", "right"].forEach(side => {
 			var item = this.held(side);
-			item && item.opts.home && this.uncarry(side, true);
+			item && (item.opts.home || item.opts.piece) && this.uncarry(side, true);
 		});
+	},
+	// a carryable (opts.carryable - eg a chair: see zero.base.carpentry), out of the room (see
+	// Room.lift()) and into a free hand (carry()) - itself, as a part of the held Item. reached
+	// (touch()) - unless reached (eg by a thrust: see Thruster.touch())
+	pickUp: function(thing, side, reached) {
+		var grab = () => {
+			var piece = zero.core.current.room.lift(thing), held = CT.merge({
+				position: [0, -12, 16], // (out in front of the hand, hanging down a bit)
+				rotation: [0, 0, 0]
+			}, piece);
+			delete held.key; // (the room's thing's - not this one's)
+			this.carry({
+				name: thing.name,
+				piece: piece,
+				parts: [held]
+			}, side);
+		};
+		side = side || this.freeHand();
+		if (!side) return;
+		if (!zero.core.current.room.objects.includes(thing) && !thing.opts.fixture)
+			return this.say("i can't pick that up");
+		reached ? grab() : this.touch(thing, grab, side);
+	},
+	// (a carried piece - see pickUp()) set down on the floor (whatever we're on) in front of us,
+	// facing us - back in the room (see Room.placePiece())
+	setDown: function(side) {
+		var zcc = zero.core.current, r = zcc.room, item = this.held(side), bod = this.body,
+			piece = item.opts.piece, filled = zero.core.Shelf.fill(piece),
+			pos = bod.placer.position, yaw = new THREE.Euler().setFromQuaternion(
+				bod.placer.getWorldQuaternion(new THREE.Quaternion()), "YXZ").y,
+			dist = 30 + Math.max(filled.width, filled.depth) / 2,
+			floor = (bod.upon && bod.upon.getTop) ? bod.upon.getTop(pos) : r.getTop(pos);
+		this.unhold(side);
+		r.placePiece(CT.merge({
+			position: [pos.x + Math.sin(yaw) * dist, floor + zero.core.Shelf.height(piece) / 2,
+				pos.z + Math.cos(yaw) * dist],
+			rotation: [0, yaw + Math.PI, 0]
+		}, piece));
 	},
 	holding: function(name, asitem) {
 		var side, item;
@@ -280,6 +319,10 @@ zero.core.Person = CT.Class({
 		if (!side)
 			return this.say(CT.data.choice(["i don't have that", "i'm not holding that", "i don't have one"]));
 		iopts = item.opts;
+		if (iopts.piece) { // a carryable (eg a chair - see pickUp()): set down, in front of us
+			this.setDown(side);
+			return cb && cb();
+		}
 		this.unhold(side);
 		dropper && dropper(this.body.position(), iopts.kind, iopts.variety, iopts.name);
 		cb && cb();

@@ -157,8 +157,14 @@ zero.core.Thruster = CT.Class({
 		this.set("unthrust");
 	},
 	touch: function(side) {
-		var per = this.body.person, held = per.held(side);
-		held && held.touch(per.target);
+		var per = this.body.person, held = per.held(side), zcc = zero.core.current, near;
+		if (held)
+			return held.touch(per.target);
+		// empty-handed (and it's you - not in a game, for now): pick up whatever carryable the hand
+		// reached (eg a chair - see Room.carryable(), Person.pickUp())
+		if (per != zcc.person || zcc.adventure || !zcc.room || !zcc.room.carryable) return;
+		near = zcc.room.carryable(this.body.torso.hands[side].position(null, true), 50);
+		near && per.pickUp(near, side, true);
 	},
 	autotouch: function() {
 		if (this.ons.unthrust)

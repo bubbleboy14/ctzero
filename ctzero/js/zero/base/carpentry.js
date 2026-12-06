@@ -34,6 +34,7 @@ zero.base.carpentry = {
 		sides: true
 	},
 	chair: {
+		carryable: true, // (pick it up, set it down somewhere else - see Person.pickUp())
 		width: 20,
 		depth: 20,
 		spacing: 30,
