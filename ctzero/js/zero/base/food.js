@@ -2,11 +2,13 @@
 // across - see vu.game.Consumable, whose consumables are these, plus what they do, plus a few
 // non-food ones). also what's in an appliance (a fridge, microwave, oven: opts.contents - see
 // zero.core.Appliance.stow()), and what you can carry off and eat (see zero.core.Item.eat()).
-// plain data only - copy one with zero.base.food.get(name) (parts arrays get built into)
+// plain data only - copy one with zero.base.food.get(name) (parts arrays get built into). keep:
+// where it goes in a container, by default (eg "freezer" - else "main": see Appliance.freeSpot())
 (function() {
 const P = Math.PI, P2 = P / 2;
 zero.base.food = {
 	"ice cream": {
+		keep: "freezer", // (where it goes in a fridge - see zero.core.Appliance.freeSpot())
 		coneGeometry: 10,
 		rotation: [0, 0, P],
 		material: {

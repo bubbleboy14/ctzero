@@ -75,9 +75,9 @@ zero.core.Appliance = CT.Class({
 		return false;
 	},
 	// containers (eg a fridge, microwave, oven - see zero.core.Appliance.containers): what's in
-	// it (opts.contents - food: [{ name }], shapes from zero.base.food), each at one of its
+	// it (opts.contents - food: [{ name, area }], shapes from zero.base.food), each at one of its
 	// stowSpots() (local positions, inside its interior - per class, set in its preassemble():
-	// this._spots). take one (lookInside()) and you're holding it (Person.carry() - like a tape
+	// this._spots - grouped by area: see stowAreas(), freeSpot()). take one (lookInside()) and you're holding it (Person.carry() - like a tape
 	// off a shelf: back here when you leave - or eat it: see Item.eat()). in a game, its
 	// treasure goes in when it's opened (see vu.game.dropper.stash())
 	isContainer: function() {
@@ -86,26 +86,44 @@ zero.core.Appliance = CT.Class({
 	stowSpots: function() {
 		return this._spots || [];
 	},
+	// its spots, by area (eg a fridge's "main" and "freezer" - this._areas, set with _spots)
+	// - { area: [spot indices] }. (no areas set: they're all "main")
+	stowAreas: function() {
+		return this._areas || { main: this.stowSpots().map((s, i) => i) };
+	},
+	// a free spot (index) for item - in its area (item.area, else its food's - eg ice cream's
+	// "freezer": see zero.base.food - else "main"), else anywhere free. (-1 if it's full)
+	freeSpot: function(item) {
+		const used = Array.from((this._stowed || new Map()).values()).map(t => t._spot),
+			food = zero.base.food[item.food || item.name],
+			area = this.stowAreas()[item.area || (food && food.keep) || "main"] || [],
+			free = i => !used.includes(i);
+		let i = area.find(free);
+		if (i === undefined)
+			i = this.stowSpots().findIndex((s, j) => free(j));
+		return i;
+	},
 	stock: function() { // (also what Shelf calls its items - see zero.core.Item.home())
 		const oz = this.opts;
 		oz.contents = oz.contents || [];
 		return oz.contents;
 	},
-	// (one of its contents) inside it - at the i'th spot, scaled down to fit (opts.contentScale)
+	// (one of its contents) inside it - at a free spot in its area (see freeSpot()), scaled down to
+	// fit (opts.contentScale). (i - a number: it's already in its stock - eg stow())
 	placeItem: function(item, i) {
 		const cz = this.stock(), spots = this.stowSpots(), food = zero.base.food.get(item.food || item.name);
 		if (!spots.length || !food) return this.log("placeItem(): can't place", item.name);
-		if (typeof i != "number") {
-			i = cz.length;
-			cz.push(item);
-		}
+		typeof i == "number" || cz.includes(item) || cz.push(item);
+		const spot = this.freeSpot(item);
+		if (spot < 0) return this.log("placeItem(): no room for", item.name); // (still in its stock)
 		const sc = this.opts.contentScale || 0.5, thing = this.attach({
 			name: "content" + (this._stowCount = (this._stowCount || 0) + 1),
 			kind: "content",
-			position: spots[i % spots.length].slice(),
+			position: spots[spot].slice(),
 			scale: [sc, sc, sc],
 			parts: [food]
 		});
+		thing._spot = spot;
 		this._stowed = this._stowed || new Map();
 		this._stowed.set(item, thing);
 	},

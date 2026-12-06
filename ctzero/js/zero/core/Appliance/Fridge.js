@@ -82,9 +82,14 @@ zero.core.Appliance.Fridge = CT.Class({
 		cab("under", [iw, t, cd], [0, -hh + t / 2, cz]);
 		cab("over", [iw, t, cd], [0, hh - t / 2, cz]);
 		fh && cab("divider", [iw, t, cd], [0, split, cz]);
+		// (spots by area - "main", "freezer": see Appliance.stowAreas())
 		this._spots = this.compartment("main", iw, main[0], main[1], zb, front, [0.33, 0.62]);
-		if (fh) // (the freezer's spots after the main compartment's)
-			this._spots = this._spots.concat(this.compartment("freezer", iw, freezer[0], freezer[1], zb, front, []));
+		this._areas = { main: this._spots.map((s, i) => i) };
+		if (fh) {
+			const fspots = this.compartment("freezer", iw, freezer[0], freezer[1], zb, front, []);
+			this._areas.freezer = fspots.map((s, i) => this._spots.length + i);
+			this._spots = this._spots.concat(fspots);
+		}
 		pz.push(this.doorPart("door", mainH, -hh + gap + mainH / 2));
 		fh && pz.push(this.doorPart("freezer", fh, hh - gap - fh / 2));
 		pz.push({
