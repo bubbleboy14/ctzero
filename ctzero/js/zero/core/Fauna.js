@@ -633,3 +633,284 @@ zero.core.Fauna.Menagerie = CT.Class({
 		this.opts.regTick && this.regTicker();
 	}
 }, zero.core.Collection);
+// a fish tank - an environment fixture (see Room._fixtures: fixtures.aquarium.parts): water in a
+// black-framed tank under a hood, gravel, a rock, weeds swaying, a bubbler's bubbles, and a few small
+// fish (fishes: their colors - see Aquarium.colors) swimming smooth loops (lissajous - each its own)
+// through the water. position: its base (the tank's bottom - eg a stand's top). opts: width, depth,
+// height (the tank's: x, z, y), fishes. (its own little fish - not Fauna: those are room-sized)
+// shape "bowl": a fishbowl instead - a round glass bowl (radius), its water, pebbles, a weed, and
+// (by default) one goldfish
+zero.core.Fauna.Aquarium = CT.Class({
+	CLASSNAME: "zero.core.Fauna.Aquarium",
+	removables: false,
+	tick: function(dts) {
+		if (!this.isReady() || !zero.core.camera.visible(this.water)) return;
+		var t = this.t = (this.t || 0) + dts, sin = Math.sin, cos = Math.cos, f, a, g, i, w;
+		for (f of this.swims) { // (each fish's loop: position, heading - faces where it's going - and its tail)
+			a = f.a * t + f.pa;
+			g = this[f.name].group;
+			g.position.set(f.cx + f.ax * sin(a), f.cy + f.ay * sin(f.c * t + f.pc), f.cz + f.az * sin(f.b * t + f.pb));
+			g.rotation.y = Math.atan2(f.ax * f.a * cos(a), f.az * f.b * cos(f.b * t + f.pb));
+			this[f.name].tail.group.rotation.y = 0.45 * sin(9 * t + f.pa);
+		}
+		for (w of this.sways) {
+			g = this[w.name].group;
+			g.rotation.z = 0.12 * sin(0.9 * t + w.p);
+			g.rotation.x = 0.08 * sin(0.7 * t + 2 * w.p);
+		}
+		for (i = 0; i < this.bubs.length; i++) { // (rising from the bubbler, wobbling, to the surface - and again)
+			g = this["bubble" + i].group;
+			g.position.y = this.bubs.y0 + (t * 9 + this.bubs[i]) % this.bubs.rise;
+			g.position.x = this.bubs.x + 0.5 * sin(3 * t + i);
+		}
+	},
+	assembled: function() {
+		if (this.glass) { // (a bowl: its glass drawn after the water in it - they share a center, so
+			// three's (by distance) sort can't tell which is in front)
+			this.water.thring.renderOrder = 1;
+			this.surface.thring.renderOrder = 1;
+			this.glass.thring.renderOrder = 2;
+		}
+		this._.built();
+		this.regTicker();
+	},
+	// a fish's loop (see tick()): centered within (cx, cz) +- (ax, az), height y0 to y1 - the fish
+	// itself added to the parts
+	swimmer: function(color, i, hx, hz, y0, y1) {
+		var r = Math.random, ax = hx * (0.55 + 0.4 * r()), az = hz * (0.45 + 0.45 * r()),
+			a = 0.22 + 0.2 * r(), ay = Math.min(1.5 + r() * 2, (y1 - y0) / 2);
+		this.opts.parts.push(this.fish("fish" + i, zero.core.Fauna.Aquarium.colors[color] || color));
+		return { name: "fish" + i, cx: (r() - 0.5) * (hx - ax), cz: (r() - 0.5) * (hz - az),
+			cy: y0 + ay + r() * (y1 - y0 - 2 * ay), ay: ay,
+			ax: ax, az: az, a: a, b: a * (1.3 + 0.8 * r()), c: 0.3 + 0.3 * r(),
+			pa: r() * 6, pb: r() * 6, pc: r() * 6 };
+	},
+	// the bowl: a sphere (radius R) cut flat at the bottom (sitting at y 0) and open at the top (its
+	// mouth, with a lip) - glass, and the water in it to waterLine (a fraction of its height up)
+	bowl: function() {
+		var oz = this.opts, pz = oz.parts, R = oz.radius, cy = R * 0.92, P = Math.PI,
+			mouth = 0.62, // (the opening: the glass from this angle (from the top) down)
+			bottom = P - Math.acos(cy / R), // (where the sphere meets y 0)
+			wy = cy * 2 * oz.waterLine - cy, // (the surface, relative to the center)
+			wtheta = Math.acos(wy / R), wr = R * Math.sin(wtheta) - 0.3, br = R * Math.sin(bottom),
+			glassy = { color: 0xe8f6f8, transparent: true, opacity: 0.14, shininess: 150,
+				specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false },
+			watery = { color: 0x7cc4d6, transparent: true, opacity: 0.3, shininess: 120,
+				emissive: 0x0c3b46, depthWrite: false }, gy = 1.4;
+		pz.push({
+			name: "glass",
+			kind: "aqpart",
+			sphereGeometry: R,
+			geoThetaStart: mouth,
+			geoThetaLength: bottom - mouth,
+			position: [0, cy, 0],
+			noAlphaTest: true,
+			material: glassy
+		}, {
+			name: "lip",
+			kind: "aqpart",
+			torusGeometry: [R * Math.sin(mouth), 0.35, 8, 32],
+			rotation: [P / 2, 0, 0],
+			position: [0, cy + R * Math.cos(mouth), 0],
+			noAlphaTest: true,
+			material: CT.merge({ opacity: 0.35 }, glassy)
+		}, {
+			name: "base",
+			kind: "aqpart",
+			cylinderGeometry: [br, br, 0.4, 32],
+			position: [0, 0.2, 0],
+			noAlphaTest: true,
+			material: glassy
+		}, {
+			name: "water",
+			kind: "aqpart",
+			sphereGeometry: R - 0.3,
+			geoThetaStart: wtheta,
+			geoThetaLength: bottom - wtheta,
+			position: [0, cy, 0],
+			noAlphaTest: true,
+			material: watery
+		}, {
+			name: "surface",
+			kind: "aqpart",
+			circleGeometry: wr,
+			circleSegs: 32,
+			rotation: [-P / 2, 0, 0],
+			position: [0, cy + wy, 0],
+			noAlphaTest: true,
+			material: CT.merge({ side: THREE.DoubleSide }, watery)
+		}, {
+			name: "pebbles",
+			kind: "aqpart",
+			cylinderGeometry: [br + 1.2, br, gy, 24],
+			position: [0, 0.4 + gy / 2, 0],
+			texture: "/maps/one/rock2.jpg",
+			material: { color: 0xd9c9a8, shininess: 5 }
+		});
+		// a weed (swaying - see tick()), off center
+		this.sways = [{ name: "weed0", p: Math.random() * 6 }];
+		pz.push({
+			name: "weed0",
+			kind: "weed",
+			position: [-br * 0.4, 0.4 + gy, br * 0.3],
+			parts: [{
+				name: "blade",
+				kind: "blade",
+				coneGeometry: 0.8,
+				geomult: (cy + wy - gy) * 0.55 / 0.8,
+				scale: [0.35, 1, 1],
+				position: [0, (cy + wy - gy) * 0.55 / 2, 0],
+				material: { color: 0x3f9a3c, shininess: 20 }
+			}]
+		});
+		// the fish - circling within the water (its radius, there, well in from the glass)
+		this.bubs = [];
+		var inner = R * 0.4, y0 = 0.4 + gy + 3, y1 = cy + wy - 2;
+		this.swims = oz.fishes.map((color, i) => this.swimmer(color, i, inner, inner, y0, y1));
+	},
+	onremove: function() {
+		this.unambient();
+		this.unregTicker();
+	},
+	fish: function(name, color) { // facing +z: a body, a tail (wagging), a dorsal fin, eyes
+		var s = this.opts.fishSize, mat = { color: color, shininess: 70 }, eye = function(x) {
+			return { name: "eye" + x, kind: "eye", sphereGeometry: 0.22 * s,
+				position: [x * 0.45 * s, 0.3 * s, 1.2 * s], material: { color: 0x111111, shininess: 100 } };
+		};
+		return {
+			name: name,
+			kind: "fish",
+			parts: [{
+				name: "body",
+				kind: "body",
+				sphereGeometry: 1,
+				scale: [0.55 * s, 1.1 * s, 1.8 * s],
+				material: mat
+			}, {
+				name: "tail",
+				kind: "tail",
+				position: [0, 0, -1.6 * s],
+				parts: [{
+					name: "fan",
+					kind: "fin",
+					coneGeometry: 0.9 * s,
+					geomult: 1.6,
+					rotation: [Math.PI / 2, 0, 0], // (its tip into the body, fanning out behind)
+					scale: [0.25, 1, 1],
+					position: [0, 0, -0.7 * s],
+					material: mat
+				}]
+			}, {
+				name: "dorsal",
+				kind: "fin",
+				coneGeometry: 0.6 * s,
+				geomult: 1.2,
+				rotation: [-0.4, 0, 0],
+				scale: [0.2, 1, 1],
+				position: [0, 0.95 * s, -0.2 * s],
+				material: mat
+			}, eye(1), eye(-1)]
+		};
+	},
+	preassemble: function() {
+		if (this.opts.shape == "bowl")
+			return this.bowl();
+		var oz = this.opts, pz = oz.parts, w = oz.width, d = oz.depth, h = oz.height,
+			hw = w / 2, hd = d / 2, gy = 5.5, top = h - 2.5, r = Math.random, i, wh,
+			black = { color: 0x151515, shininess: 50 },
+			box = (name, dims, pos, mat, extra) => CT.merge(extra, { name: name, kind: "aqpart",
+				boxGeometry: dims, position: pos, material: mat });
+		// the frame - a base, a top rim, corner posts - and the hood over it all
+		pz.push(box("base", [w + 1, 1.5, d + 1], [0, 0.75, 0], black),
+			box("hood", [w + 1.5, 4, d + 1.5], [0, h + 2, 0], black));
+		[-1, 1].forEach(function(side) {
+			pz.push(box("rimz" + side, [w + 1, 1.2, 1], [0, h - 0.6, side * hd], black),
+				box("rimx" + side, [1, 1.2, d + 1], [side * hw, h - 0.6, 0], black),
+				box("postl" + side, [1, h, 1], [-hw, h / 2, side * hd], black),
+				box("postr" + side, [1, h, 1], [hw, h / 2, side * hd], black));
+		});
+		// the water (see-through: no alphaTest - it'd cut it out), the gravel, a rock, the bubbler
+		pz.push(box("water", [w - 0.5, top - 1.5, d - 0.5], [0, 1.5 + (top - 1.5) / 2, 0], {
+				color: 0x7cc4d6, transparent: true, opacity: 0.28, shininess: 120,
+				emissive: 0x0c3b46, depthWrite: false }, { noAlphaTest: true }),
+			box("gravel", [w - 0.6, 4, d - 0.6], [0, 3.5, 0], { color: 0xc8b79a, shininess: 5 }, {
+				texture: "/maps/one/rock2.jpg", repeat: [4, 2] }), {
+				name: "rock",
+				kind: "aqpart",
+				icosahedronGeometry: true,
+				scale: [7, 4.5, 5],
+				position: [w * 0.22, gy + 1, -d * 0.12],
+				texture: "/maps/one/rock.jpg",
+				material: { color: 0x8a8178, shininess: 10 }
+			}, {
+				name: "bubbler",
+				kind: "aqpart",
+				cylinderGeometry: [1, 1.2, 1.5, 10],
+				position: [-w * 0.32, gy + 0.5, -d * 0.25],
+				material: { color: 0x555555 }
+			});
+		// weeds, along the back - each from its base (swaying - see tick())
+		this.sways = [];
+		for (i = 0; i < oz.weeds; i++) {
+			wh = 10 + r() * (top - gy - 14);
+			this.sways.push({ name: "weed" + i, p: r() * 6 });
+			pz.push({
+				name: "weed" + i,
+				kind: "weed",
+				position: [-hw + 6 + (w - 12) * (i + 0.5 * r()) / oz.weeds, gy, -hd + 3 + r() * d * 0.35],
+				rotation: [0, r() * Math.PI, 0],
+				parts: [{
+					name: "blade",
+					kind: "blade",
+					coneGeometry: 1.5,
+					geomult: wh / 1.5,
+					scale: [0.35, 1, 1],
+					position: [0, wh / 2, 0],
+					material: { color: i % 2 ? 0x2f7d45 : 0x3f9a3c, shininess: 20 }
+				}]
+			});
+		}
+		// bubbles (rising - see tick())
+		this.bubs = [];
+		this.bubs.x = -w * 0.32;
+		this.bubs.y0 = gy + 1.5;
+		this.bubs.rise = top - gy - 2;
+		for (i = 0; i < 6; i++) {
+			this.bubs.push(i * this.bubs.rise / 6);
+			pz.push({
+				name: "bubble" + i,
+				kind: "bubble",
+				sphereGeometry: 0.35 + 0.25 * r(),
+				position: [this.bubs.x, this.bubs.y0, -d * 0.25],
+				noAlphaTest: true,
+				material: { color: 0xffffff, transparent: true, opacity: 0.5, shininess: 120 }
+			});
+		}
+		// the fish - each on its own loop, within the water (clear of the glass, the gravel, the top)
+		this.swims = oz.fishes.map((color, i) => this.swimmer(color, i, hw - 6, hd - 4, gy + 3, top - 3));
+	},
+	init: function(opts) {
+		var bowl = (opts.shape || (this.opts && this.opts.shape)) == "bowl";
+		this.opts = CT.merge(opts, bowl ? {
+			radius: 9,
+			waterLine: 0.75,
+			fishSize: 0.9,
+			fishes: ["orange"]
+		} : {
+			width: 70,
+			depth: 30,
+			height: 40,
+			weeds: 5,
+			fishSize: 1,
+			fishes: ["orange", "orange", "gold", "blue", "red", "teal"]
+		}, this.opts);
+	}
+}, zero.core.Thing);
+zero.core.Fauna.Aquarium.colors = {
+	orange: 0xf28a1e,
+	gold: 0xf5c518,
+	blue: 0x2b78e4,
+	red: 0xd9342b,
+	teal: 0x22b8c4,
+	white: 0xeeeeee
+};

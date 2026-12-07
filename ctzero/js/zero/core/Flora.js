@@ -204,6 +204,64 @@ zero.core.Flora.Petal = CT.Class({
 	}
 }, zero.core.Thing);
 
+// a potted plant - an environment fixture (see Room._fixtures: fixtures.planter.parts): a tapered
+// pot with a rim, soil, and a Flora plant growing out of it (plant: a zero.base.flora kind - an
+// indoor one: houseplant, flowerpot, ficus). position: its base (the pot's bottom - eg on the floor,
+// or a table's top). opts: pot (a style - see Planter.pots - or a material), potRadius (its top's),
+// potHeight, plantScale
+zero.core.Flora.Planter = CT.Class({
+	CLASSNAME: "zero.core.Flora.Planter",
+	preassemble: function() {
+		var oz = this.opts, pz = oz.parts, r = oz.potRadius, h = oz.potHeight,
+			s = oz.plantScale, soil = h - 1.5,
+			pot = zero.core.Flora.Planter.pots[oz.pot] || oz.pot;
+		pz.push({
+			name: "pot",
+			kind: "pot",
+			cylinderGeometry: [r, r * 0.72, h, 20],
+			position: [0, h / 2, 0],
+			material: pot
+		}, {
+			name: "rim",
+			kind: "rim",
+			torusGeometry: [r, Math.max(0.6, r * 0.08), 8, 24],
+			rotation: [Math.PI / 2, 0, 0],
+			position: [0, h, 0],
+			material: pot
+		}, {
+			name: "soil",
+			kind: "soil",
+			cylinderGeometry: [r * 0.94, r * 0.94, 1, 20],
+			position: [0, soil, 0],
+			material: { color: 0x3b2a1e, shininess: 2 }
+		}, {
+			// (a Flora's stems start 20 below its origin, its first segment's bottom ~14.5 below:
+			// sunk a little into the soil)
+			name: "plant",
+			kind: oz.plant,
+			thing: "Flora",
+			basicBound: false, // (it'd settle on the floor - it grows out of the pot)
+			scale: [s, s, s],
+			position: [0, soil + 13.5 * s, 0]
+		});
+	},
+	init: function(opts) {
+		this.opts = CT.merge(opts, {
+			plant: "houseplant",
+			pot: "terracotta",
+			potRadius: 10,
+			potHeight: 18,
+			plantScale: 1.5
+		}, this.opts);
+	}
+}, zero.core.Thing);
+zero.core.Flora.Planter.pots = {
+	terracotta: { color: 0xb35a32, shininess: 8 },
+	ceramic: { color: 0xeeebe4, shininess: 90 },
+	glazed: { color: 0x2e7d84, shininess: 70 },
+	black: { color: 0x232323, shininess: 40 }
+};
+
 var F = zero.core.Flora;
 F.enders = {
 	subclasses: {
