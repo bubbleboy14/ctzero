@@ -93,6 +93,9 @@ def assetize(ent, d):
                     ent.name, item))
             d[item] = ast.path()
             d["%s_name"%(item,)] = ast.name
+            ident = getattr(ast, "identifier", None) # (textures may be Asset-likes: eg resource - no identifier)
+            if ident:
+                d["%s_identifier"%(item,)] = ident # (eg models/one/body.js - see Thing.stripPath())
             d["%s_owners"%(item,)] = [o.urlsafe() for o in ast.owners]
 
 class Thing(db.TimeStampedBase):

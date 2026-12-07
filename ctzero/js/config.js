@@ -7,6 +7,7 @@
 	},
 	"helpers": false,
 	"shadows": false,
+	"dbstrips": false,
 	"camera": {
 		"ar": false,
 		"vr": false,

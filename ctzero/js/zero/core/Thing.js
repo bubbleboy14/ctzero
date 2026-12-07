@@ -1095,6 +1095,16 @@ zero.core.Thing = CT.Class({
 			oz.geometry = THREE.BufferGeometryUtils.mergeVertices(oz.geometry);
 		}
 	},
+	// the main head and body stripsets are seeded into the db (as assets - see ctone's seed.py), but
+	// load from their files (eg /models/one/body.js - the asset's identifier), so model changes don't
+	// need their db copies updated - unless core.config.ctzero.dbstrips: then from the db (/blob/N)
+	stripPath: function() {
+		var oz = this.opts, ident = oz.stripset_identifier;
+		if (!core.config.ctzero.dbstrips && ident && ident.startsWith("models/")
+			&& ["body", "head"].includes(oz.kind))
+			return "/" + ident;
+		return oz.stripset;
+	},
 	build: function() {
 		var oz = this.opts, zcu = zero.core.util;
 		this.initGeo();
@@ -1133,7 +1143,7 @@ zero.core.Thing = CT.Class({
 				oz.scuff && !oz.shader && zcu.scuff(this.material, oz.scuff);
 			}
 			if (oz.stripset)
-				zcu.load(oz.loader, oz.stripset, this.setGeometry);
+				zcu.load(oz.loader, this.stripPath(), this.setGeometry);
 			else
 				this.setGeometry(oz.geometry);
 		} else {
