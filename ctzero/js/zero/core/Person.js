@@ -669,6 +669,7 @@ zero.core.Person = CT.Class({
 	},
 	dance: function(dname, duration) {
 		if (this.activeDance == dname) return;
+		this.unfidget(); // (see fidget())
 		clearTimeout(this.dancer);
 		this.activeDance = dname;
 		this._dance();
@@ -685,6 +686,7 @@ zero.core.Person = CT.Class({
 	},
 	gesture: function(gname) {
 		if (!this.body) return this.log("gesture() cancelled (no body)");
+		this.unfidget(); // (see fidget())
 		if (gname == "ungesture")
 			return this.ungesture();
 		this.activeGesture = gname;
@@ -799,6 +801,7 @@ zero.core.Person = CT.Class({
 	remove: function() {
 		if (!this.body || this.body.removed) return this.log("already removed!");
 		var thaz = this;
+		this.fidgeter && this.fidgeter.stop();
 		this.doer.stop();
 		this.facer.stop();
 		this.body.remove();
@@ -898,5 +901,14 @@ zero.core.Person = CT.Class({
 		this._.initSpeech();
 		this._.sfx = zero.core.Person.audio;
 		zero.core.camera.register(this.name, this.watch);
+		this.fidgeter = new zero.core.Fidgeter({ person: this });
+	},
+	// fidgets (see zero.core.Fidgeter): fidget(name) - one now (eg from the console); unfidget() -
+	// cut one short (eg a gesture or dance starting - see gesture(), dance())
+	fidget: function(name) {
+		this.fidgeter && this.fidgeter.fidget(name);
+	},
+	unfidget: function() {
+		this.fidgeter && this.fidgeter.unfidget();
 	}
 });

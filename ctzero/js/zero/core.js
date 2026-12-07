@@ -19,6 +19,7 @@ CT.require("zero.base.fauna");
 CT.require("zero.base.items");
 CT.require("zero.base.food");
 CT.require("zero.base.clutter");
+CT.require("zero.base.fidgets");
 CT.require("zero.base.clothes");
 CT.require("zero.base.carpentry");
 
@@ -92,6 +93,7 @@ CT.require("zero.core.Mood");
 CT.require("zero.core.Vibe");
 CT.require("zero.core.Doer");
 CT.require("zero.core.Facer");
+CT.require("zero.core.Fidgeter");
 CT.require("zero.core.Person");
 
 CT.require("zero.core.Controller");
