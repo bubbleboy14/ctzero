@@ -43,6 +43,12 @@ zero.core.Room = CT.Class({
 	},
 	perControllable: function(cb) {
 		this.perKinds(this._controllable, cb);
+		this.perChained(cb);
+	},
+	// lamps with pull chains (see zero.core.Appliance.Bulb.tug()) - togglable, like the
+	// _togglable kinds (their chains are their controls), but just these bulbs, not the rest
+	perChained: function(cb) {
+		this.perKind("bulb", b => b.opts.chain && cb(b));
 	},
 	perTogglable: function(cb) {
 		this.perKinds(this._togglable, cb);
@@ -232,6 +238,9 @@ zero.core.Room = CT.Class({
 			if (item)
 				return item;
 		}
+		const zc = zero.core, touching = zc.util.touching, ov = overlapper || zc.current.person.body;
+		this.perChained(b => item = item || (b.controls && touching(ov, b, 50) && b));
+		return item || undefined;
 	},
 	getInteractive: function(overlapper, feature) {
 		var item, touching = zero.core.util.touching;
