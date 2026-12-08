@@ -7,7 +7,24 @@ zero.core.Appliance.Bulb = CT.Class({
 		this.power = this.chainOff ? 0 : p;
 		this.sound("click");
 		this.setIntensity();
-		p && t && setTimeout(() => this.setPower(0), t * 1000);
+		p && t && this.timeOut();
+	},
+	// (opts.timeout - eg a light that comes on as you step onto its level: see Thing.onupon()) every
+	// timeout seconds, it goes out - unless someone's still on a surface that turns it on
+	timeOut: function() {
+		clearTimeout(this._timer);
+		this._timer = setTimeout(() => this.occupied() ? this.timeOut()
+			: this.setPower(0), this.opts.timeout * 1000);
+	},
+	occupied: function() { // anyone upon a surface whose onupon's this bulb's circuit?
+		const pz = zero.core.current.people;
+		let p, up;
+		for (p in pz) {
+			up = pz[p].body && pz[p].body.upon;
+			if (up && up.opts.onupon && up.opts.onupon.circuit == this.name)
+				return true;
+		}
+		return false;
 	},
 	setPower: function(p) {
 		const d = this.opts.delay;
@@ -58,6 +75,7 @@ zero.core.Appliance.Bulb = CT.Class({
 		oz.flickRate && setTimeout(this.flicker, oz.flickRate * 1000);
 	},
 	onremove: function() {
+		clearTimeout(this._timer);
 		this.unplug();
 		this.opts.flickRate = 0;
 	},
@@ -182,7 +200,7 @@ zero.core.Appliance.Bulb = CT.Class({
 			invariance: 10,
 			color: 0xffffaf,
 			ownCircuit: true,
-			timeout: 0, // for motion detection type setups
+			timeout: 0, // for motion detection type setups (see timeOut())
 			// reach: fading (decay 2: quadratically) to nothing at distance - softer pools than an
 			// unlimited light (0: no falloff at all - flat, lighting everything it faces). raise the
 			// distance (or the intensity) for a bigger room

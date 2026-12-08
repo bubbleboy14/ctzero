@@ -296,6 +296,17 @@ zero.core.Thing = CT.Class({
 	unevenTop: function() {
 		return this.shelled || this.vlower == "ramp" || this.vlower == "stairs" || this.shifting("y");
 	},
+	// someone's stepped onto this (see Body - eg a floor, a rug obstacle): opts.onupon - { circuit }
+	// (turned on - eg a bulb's own circuit: a light that comes on as you get to its level) or
+	// { appliance, order } (sent that order)
+	onupon: function() {
+		var zc = zero.core, onup = this.opts.onupon;
+		if (!onup) return;
+		if (onup.circuit)
+			zc.Appliance.circuit(onup.circuit).turnOn();
+		else
+			zc.current.room[onup.appliance].do(onup.order);
+	},
 	setHomeY: function(notwithin) {
 		var r = zero.core.current.room, pos = this.placer.position, oz = this.opts,
 			atop = (!notwithin && this.within) || this.reclining || (r && r.getSurface(pos, this.radii));
