@@ -4,8 +4,9 @@ zero.core.Appliance.Fan = CT.Class({
 	// from there. ownCircuit (like Bulb) means a panel switch on circuit "fanN" runs it.
 	// rotor eases toward its target speed (opts.speed when powered, 0 otherwise) rather
 	// than snapping, so it spins up and coasts down like a real fan. globe (a light kit - true,
-	// or { radius, color, intensity, distance, decay }): a frosted globe under the blades, with a
-	// light in it, on the same circuit (the same switch) as the fan - see lightUp()
+	// or { radius, color, intensity, distance, decay }): a frosted globe under the blades (Bulb's
+	// globe lamp - see zero.core.Appliance.Bulb.lamps), with a light in it, on the same circuit
+	// (the same switch) as the fan - see lightUp()
 	setPower: function(p) {
 		if (this.power != p)
 			this.sound("click");
@@ -25,16 +26,19 @@ zero.core.Appliance.Fan = CT.Class({
 	},
 	// the globe glowing and its light on (or neither), per power
 	lightUp: function() {
-		const g = this.globeOpts(), globe = this.globe, light = this.light;
-		if (!g || !globe || !light) return;
-		if (!globe.isReady()) // (eg plugged in before it's built)
-			return globe.onReady(this.lightUp);
+		const g = this.globeOpts(), kit = this.kit, light = this.light;
+		if (!g || !kit || !kit.globe || !light) return;
+		if (!kit.globe.isReady()) // (eg plugged in before it's built)
+			return kit.globe.onReady(this.lightUp);
 		if (!light.isReady())
 			return light.onReady(this.lightUp);
-		const on = !!this.power, mat = globe.material;
+		const on = !!this.power;
 		light.setIntensity(on ? g.intensity : 0);
 		light.setActive(on);
-		mat && mat.emissive && mat.emissive.setHex(on ? g.color : 0x000000);
+		this.glowz.forEach(gl => { // (see Bulb.setIntensity())
+			const mat = kit[gl.name] && kit[gl.name].material;
+			mat && mat.emissive && mat.emissive.setHex(on ? gl.on : gl.off || 0);
+		});
 	},
 	tick: function(dts) {
 		if (!this.rotor || !this.isReady()) return;
@@ -94,11 +98,12 @@ zero.core.Appliance.Fan = CT.Class({
 		const g = this.globeOpts();
 		if (!g) return;
 		const gy = bladeY - g.radius * 0.6; // (its top tucked up under the blades' hub)
+		const lamp = zero.core.Appliance.Bulb.lamps.globe({ radius: g.radius, glow: g.color, hang: false });
+		this.glowz = lamp.glows;
 		oz.parts.push({
-			name: "globe",
-			sphereGeometry: g.radius,
+			name: "kit",
 			position: [0, gy, 0],
-			material: { color: 0xf4efe4, emissive: 0x000000, transparent: true, opacity: 0.92, shininess: 30 }
+			parts: lamp.parts
 		});
 		oz.parts.push({
 			name: "light",

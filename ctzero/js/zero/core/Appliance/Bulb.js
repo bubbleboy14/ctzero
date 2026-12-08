@@ -90,7 +90,7 @@ zero.core.Appliance.Bulb = CT.Class({
 		}] : []);
 	},
 	// a lamp (opts.lamp - see Bulb.lamps): a light fixture around the light, instead of a bare
-	// bulb - a chandelier, pendants, a drum shade, a dome. built upright (y up), in a group that
+	// bulb - a chandelier, pendants, a drum shade, a dome, a globe. built upright (y up), in a group that
 	// undoes the bulb's own tilt (ceiling bulbs hang upside down: rotation [PI, 0, 0]), from the
 	// light (at 0) up to the ceiling (drop above it). its glowing parts (glowz) light with the power
 	lampParts: function() {
@@ -304,6 +304,24 @@ zero.core.Appliance.Bulb = CT.Class({
 					material: brass
 				}],
 				glows: [{ name: "globe", on: 0xe8dcb8 }]
+			};
+		},
+		globe: function(oz) { // a frosted glass globe (radius) in a brass fitter, on a short stem - or
+			// (hang: false) just the globe and fitter, for something else to hold up (a fan's light kit -
+			// see zero.core.Appliance.Fan). the light's at its center; glow: its lit hex
+			const R = oz.radius || 9, fy = R * 0.88;
+			return {
+				parts: (oz.hang === false ? [] : hang(oz, fy + 1, brass)).concat([{
+					name: "fitter",
+					cylinderGeometry: [R * 0.4, R * 0.5, 2, 24],
+					position: [0, fy, 0],
+					material: brass
+				}, {
+					name: "globe",
+					sphereGeometry: R,
+					material: { color: 0xf4efe4, emissive: 0x000000, transparent: true, opacity: 0.92, shininess: 30 }
+				}]),
+				glows: [{ name: "globe", on: oz.glow || 0xfff2d8 }]
 			};
 		}
 	};
