@@ -144,7 +144,7 @@ zero.core.Room = CT.Class({
 		setTimeout(remove ? person.remove : bod.hide, 500);
 	},
 	inject: function(person, port) {
-		var bod = person.body, wall, prop = "bob",
+		var bod = person.body, wall, prop = "bob", inpos,
 			sz = bod.springs, amount = -50; // revise -> should be axis diameter
 		bod.setFriction(false, true);
 		if (port) {
@@ -153,6 +153,12 @@ zero.core.Room = CT.Class({
 			if (wall == 1 || wall == 2)
 				amount *= -1;
 			person.body.setPositioners(port.position(), false, true);
+			// we start out behind the door's wall (see below) - nothing under us there - so we
+			// stand on whatever's under where we walk out to (eg an upper floor's hallway)
+			// until we're in (see Body.setBob())
+			inpos = port.position().clone();
+			inpos[prop == "slide" ? "z" : "x"] -= amount;
+			bod.arriving = this.getSurface(inpos, bod.radii);
 		}
 		sz[prop].ebound = false;
 		sz[prop].value += amount;
@@ -165,6 +171,7 @@ zero.core.Room = CT.Class({
 		}, 500);
 		setTimeout(function() {
 			sz[prop].ebound = true;
+			delete bod.arriving;
 			bod.bindAxis(prop);
 			bod.setFriction(true, true);
 			bod.setBounds();

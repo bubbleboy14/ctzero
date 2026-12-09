@@ -398,7 +398,7 @@ zero.core.Body = CT.Class({
 		if (!(r && r.isReady())) return;
 		var pos = this.placer.position,
 			otop, bobber = this.springs.bob,
-			obj = this.reclining || r.getSurface(pos, this.radii), // sitting/lying: on the seat
+			obj = this.reclining || this.arriving || r.getSurface(pos, this.radii), // sitting/lying: on the seat (porting in: see Room.inject())
 			within = r.within(pos, this.radii, true),
 			changed, wet = within && within.opts.state == "liquid";
 		if (within != this.within) {
