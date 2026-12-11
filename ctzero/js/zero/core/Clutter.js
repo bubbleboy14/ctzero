@@ -212,12 +212,23 @@ zero.core.Clutter = CT.Class({
 		});
 		this._restTimer = setTimeout(this.rest, this.opts.laundry.restAfter || 1500);
 	},
+	// what the pile's on: the top of the surface under it (eg a slab - an obstacle - or a table: see
+	// Room.getSurface()) - else the room's floor. (the pile itself needs nothing of the sort: its
+	// pieces land on whatever's solid - see Room.solidify() - this is for its extras: the flies'
+	// box, the stink.) call it once the room's ready (see onready())
+	ground: function() {
+		const oz = this.opts, r = zero.core.current.room, p = this.pilePos(),
+			under = r && r.getSurface(p, { x: oz.size, y: 1, z: oz.size });
+		if (under && under != r)
+			return under.getTop(p);
+		return (r && r.bounds) ? r.bounds.min.y : p.y - oz.size;
+	},
 	// flies (a menagerie - see zero.base.fauna.fly), around the pile: kept to a hidden box over it.
 	// both are its own parts (removed with it - see onremove()), the flies ticked by it (tick())
 	buildFlies: function() {
-		const oz = this.opts, r = zero.core.current.room, p = this.pilePos(),
+		const oz = this.opts, p = this.pilePos(),
 			w = oz.size * oz.cols + 40, d = oz.size * oz.rows + 40, h = oz.size * (oz.layers || 1) + 60,
-			floor = (r && r.bounds) ? r.bounds.min.y : p.y - oz.size;
+			floor = this.ground();
 		this.swarmbox = this.attach({
 			name: "swarmbox",
 			boxGeometry: [w, h, d],
@@ -257,20 +268,25 @@ zero.core.Clutter = CT.Class({
 			x: s, y: s, z: s
 		};
 	},
-	preassemble: function() {
-		const oz = this.opts, r = zero.core.current.room;
-		oz.stink && oz.parts.push({ // (low over the pile - from the room's floor, if we know it)
+	buildStink: function() { // (low over the pile - from what it's on: see ground())
+		this.stink = this.attach({
 			name: "stink",
 			kind: "particles",
 			thing: "Particles",
-			position: [0, (r && r.bounds) ? r.bounds.min.y - this.pilePos().y + oz.size : 0, 0]
+			position: [0, this.ground() - this.pilePos().y + this.opts.size, 0]
 		});
 	},
 	onready: function() {
+		const oz = this.opts, r = zero.core.current.room;
 		this.material = this.getMaterial();
 		zero.core.ammo.onReady(() => setTimeout(this.buildPile, 500)); // meh
-		this.opts.flies && this.buildFlies();
-		(this.opts.stink || this.opts.flies) && this.regTicker();
+		// (the extras wait for the room - for what's under the pile: see ground())
+		(oz.flies || oz.stink) && (r ? f => r.onReady(f) : f => f())(() => {
+			if (this.removed) return;
+			oz.stink && this.buildStink();
+			oz.flies && this.buildFlies();
+		});
+		(oz.stink || oz.flies) && this.regTicker();
 	},
 	onremove: function() {
 		clearTimeout(this._restTimer);
