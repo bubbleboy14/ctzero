@@ -136,6 +136,8 @@ zero.core.Shelf = CT.Class({
 		this.drawers = [];
 		this.doors = [];
 		this._bodyTop = ll + bheight - voff;
+		this._floor = -voff; // (where its legs stand - eg a tool leaning on it: see placeItem())
+		this._height = fullheight;
 		this.initLegs(lw, lfl, wh, legy, dh);
 		// (opts.panel: the back/front/sides' thickness - eg a couch's padded arms and back. thicker
 		// ones are set in, so their outer faces stay where 2-thick boards' were)
@@ -301,43 +303,69 @@ zero.core.Shelf = CT.Class({
 			i = oz.items.length;
 			oz.items.push(item);
 		}
+		const rest = (item.kind == "tool") && zero.core.Tool.template(item).rest; // (see zero.core.Tool)
+		if (rest && rest.lean && !item.position)
+			return this.lean(item);
 		if (!item.position) {
 			const w = oz.width - 10, // TODO: configurize?
 				pos = i * 9, x = (pos % w) - w / 2,
 				lev = oz.levels - Math.floor(pos / w),
 				// (its opts' position, not position(): postassemble() places items before the
 				// levels are built - eg items set in an environment, without positions)
-				y = this["level" + lev].opts.position[1] + 8; // assume book....
+				y = this["level" + lev].opts.position[1] + (rest // (a tool: lift over the board - else a book)
+					? oz.thickness / 2 + (rest.lift || 2) : 8);
 			item.position = [x, y, 0];
+			rest && rest.rotation && !item.rotation && (item.rotation = rest.rotation);
 		}
 		this.attach(item);
+	},
+	// a long tool (a mop - see zero.core.Tool) against its front, toward its right end (the next
+	// one beside it): its foot on the floor, out (rest.out - 16) from the front, tipped back till
+	// it rests on the front edge, as high as it reaches (its rest.span: foot to far end) - else
+	// the top's. (the shelf's opts.items: positioned anew each time - see placeItem())
+	lean: function(item) {
+		const oz = this.opts, rest = zero.core.Tool.template(item).rest,
+			i = oz.items.filter(t => t.kind == "tool" && (zero.core.Tool.template(t).rest || {}).lean).indexOf(item),
+			out = rest.out || 16, high = Math.min(this._height - 2, (rest.span || this._height) * 0.9);
+		this.attach(CT.merge({
+			position: [oz.width / 2 - 10 - i * 14, this._floor, oz.depth / 2 + 1.5 + out],
+			rotation: [Math.PI - Math.atan(out / high), 0, 0]
+		}, item));
 	},
 	removeItem: function(item) {
 		CT.data.remove(this.opts.items, item);
 		this.detach(item.name);
 	},
-	// its books (read one) and tapes (take one - see takeTape())
+	// its books (read one), tapes (take one - see takeTape()), and tools (take one - see takeTool())
 	peruse: function() {
 		const books = Object.keys(this.book || {}), tapes = Object.keys(this.tape || {}),
-			label = name => (tapes.includes(name) ? "tape: " : "book: ") + name;
+			tools = Object.keys(this.tool || {}), takes = tapes.concat(tools),
+			label = name => (tapes.includes(name) ? "tape: " : tools.includes(name) ? "tool: " : "book: ") + name;
 		this.closeup();
 		CT.modal.choice({
-			prompt: tapes.length ? (books.length ? "read a book, or take a tape?" : "want to take a tape?") : "want to read a book?",
-			data: books.concat(tapes).map(name => ({ name: label(name), item: name })),
+			prompt: takes.length ? (books.length ? "read a book, or take something?" : "want to take something?") : "want to read a book?",
+			data: books.concat(takes).map(name => ({ name: label(name), item: name })),
 			cb: sel => tapes.includes(sel.item) ? this.takeTape(sel.item)
+				: tools.includes(sel.item) ? this.takeTool(sel.item)
 				: zero.core.current.person.touch(this[sel.item], this[sel.item].read, null, this)
 		});
 	},
-	// a tape off the shelf, carried (Person.carry(): a temporary hold - it comes back here
-	// when you're done: see zero.core.Tape)
-	takeTape: function(name) {
-		const per = zero.core.current.person, tape = this[name],
+	// an item off the shelf (name), carried (Person.carry(): a temporary hold - it comes back
+	// here when you're done) - as its class's carriable() has it (eg zero.core.Tape)
+	take: function(name, carriable) {
+		const per = zero.core.current.person, thing = this[name],
 			item = this.opts.items.find(i => i.name == name);
-		if (!tape || !item) return;
-		per.touch(tape, () => {
-			if (!per.carry(zero.core.Tape.carriable(item, this))) return; // (no free hand)
+		if (!thing || !item) return;
+		per.touch(thing, () => {
+			if (!per.carry(carriable(item, this))) return; // (no free hand)
 			this.removeItem(item);
 		}, null, this);
+	},
+	takeTape: function(name) { // (see zero.core.Tape)
+		this.take(name, zero.core.Tape.carriable);
+	},
+	takeTool: function(name) { // (see zero.core.Tool)
+		this.take(name, zero.core.Tool.carriable);
 	},
 	perusebutt: function() {
 		return CT.dom.button("peruse", this.peruse);

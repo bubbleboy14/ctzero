@@ -195,6 +195,50 @@ zero.base.items = {
 			}
 		}]
 	},
+	mop: { // a string mop: a wooden handle, angled down and out in front of the hand (local y: along
+		// the handle, toward the head), a steel collar at its end, a fringe of cotton strands splayed
+		// out past it - thrust it into a puddle (a push along the floor: Thruster's mop) and it sops
+		// some up (see Item.mop()). held, arm down, its fringe hovers just off the floor ~85 out front
+		// (see harness/pose: the wrist's ~60 up)
+		variety: "mopper",
+		thrust: "mop", // (see zero.core.Thruster.thrusters.arms)
+		rest: { lean: true, foot: 72, span: 122 }, // (on a shelf, leaning: its fringe's tips, to its handle's end - see zero.core.Tool)
+		cylinderGeometry: [1.2, 1.2, 100, 8],
+		rotation: [P2 + 0.48, 0, 0], // (down and forward)
+		position: [0, -20, 22], // (gripped 25 down from its top end, in the palm)
+		material: {
+			color: "#b08a5a"
+		},
+		parts: [{
+			name: "head",
+			position: [0, 50, 0],
+			parts: [{
+				name: "collar",
+				cylinderGeometry: [2.2, 3, 6, 12],
+				position: [0, 1, 0],
+				material: { color: "#8a8d90", shininess: 60 }
+			}, {
+				name: "fringe",
+				position: [0, 4, 0],
+				parts: (function() { // (strands, in two rings - splayed out from the collar)
+					var strands = [], i, a, r, t, n = 16;
+					for (i = 0; i < n; i++) {
+						a = i * 2 * Math.PI / n;
+						r = (i % 2) ? 1.2 : 2.4;
+						t = (i % 2) ? 0.25 : 0.5;
+						strands.push({
+							name: "strand" + i,
+							cylinderGeometry: [0.7, 0.9, 20, 5],
+							position: [Math.cos(a) * (r + 2.5), 9, Math.sin(a) * (r + 2.5)],
+							rotation: [Math.sin(a) * t, 0, -Math.cos(a) * t],
+							material: { color: "#ddd6c4" }
+						});
+					}
+					return strands;
+				})()
+			}]
+		}]
+	},
 	"lacrosse stick": {
 		variety: "grabber",
 		cylinderGeometry: true,

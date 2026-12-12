@@ -18,6 +18,8 @@ zero.core.Appliance.Leaker = CT.Class({
 		const p = this.position(), r = zero.core.current.room;
 		this.puddle = r.addObject(CT.merge(this.opts.puddle, {
 			thing: "Puddle",
+			name: this.name + "_puddle",
+			kind: "puddle", // (the room's puddle{} - eg for mopping: see Item.mop())
 			secondary: true,
 			position: [p.x, this.getBounds().min.y, p.z]
 		}));

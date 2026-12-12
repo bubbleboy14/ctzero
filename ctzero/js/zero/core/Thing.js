@@ -932,7 +932,7 @@ zero.core.Thing = CT.Class({
 		this[thing.name] = thing;
 		if (child.kind) {
 			this[child.kind] = this[child.kind] || {};
-			this[child.kind][child.name] = thing;
+			this[child.kind][thing.name] = thing; // (its name, as given - or made up: see getKind())
 		}
 		if (oneOff || !iterator) // one-off
 			this.parts.push(thing);

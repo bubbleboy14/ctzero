@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -78,6 +78,29 @@ zero.core.Item = CT.Class({
 		per.uncarry(this.hand());
 		oz.home && oz.home.eaten ? oz.home.eaten(oz.item) : zero.core.Item.home(oz.item, oz.home);
 	},
+	// a mop (see zero.base.items.mop), thrust: the puddle (the room's puddle{} - see
+	// zero.core.Puddle: eg a Leaker's) its head's over (see Thing.getKind(): justover) sops up a
+	// bit - it shrinks by sop (its scale - down to dry: as small as it gets)
+	mop: function() {
+		var oz = this.opts, hp = (this.head || this).position(null, true),
+			pud = zero.core.current.room.getKind("puddle", hp, true), sc;
+		this.log("mop(): head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
+			pud ? "- over " + pud.name : "- no puddle under it");
+		if (!pud) return this.stow();
+		this.person.sfx("splash");
+		sc = pud.group.scale.x;
+		if (sc > oz.dry)
+			pud.drip(-Math.min(oz.sop, sc - oz.dry));
+	},
+	// (something carried from a shelf - eg a tool: see zero.core.Tool) back on its shelf, if
+	// it's in reach - eg a mop, thrust there with no puddle to mop
+	stow: function() {
+		var oz = this.opts, per = this.person;
+		if (!oz.home || oz.home.removed || !oz.home.isReady() || oz.home.position(null, true)
+			.distanceTo(this.position(null, true)) > 100) return;
+		per.uncarry(this.hand(), true);
+		per.sayone(["back on the shelf", "there we go", "put away"]);
+	},
 	unhold: function() {
 		this.person.unhold(this.hand());
 	},
@@ -94,6 +117,7 @@ zero.core.Item = CT.Class({
 		this.key && this.unlock();
 		this.tape && this.insert();
 		this.food && this.eat();
+		this.mopper && this.mop();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();
@@ -111,7 +135,9 @@ zero.core.Item = CT.Class({
 			opts.parts = opts.parts.concat(tmp.parts);
 		this.opts = opts = CT.merge(opts, tmp, {
 			castShadow: true,
-			variety: "knocker"
+			variety: "knocker",
+			sop: 0.15, // (mopper: how much a puddle shrinks - its scale - each time)
+			dry: 0.02 // (mopper: as small as a puddle gets)
 		}, this.opts);
 		this.person = opts.person;
 		for (var v of this.varieties)

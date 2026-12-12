@@ -6,6 +6,9 @@ zero.core.Thruster = CT.Class({
 		spine: {
 			kick: {lumbar: {x: -0.2}, ribs: {x: -0.5}, neck: {x: 2}},
 			thrust: {lumbar: {x: 0.2}, ribs: {x: 0.5}, neck: {x: -2}},
+			// (an item's thrust - see thrust()) a mop's push: bent over it - the same lean as the
+			// thrust's (its arm pose counts on it: see arms.mop), but looking down at the floor
+			mop: {lumbar: {x: 0.3}, ribs: {x: 0.4}, neck: {x: 0.3}},
 			unthrust: {lumbar: {x: 0}, ribs: {x: 0}, neck: {x: 0}}
 		},
 		arms: {
@@ -23,6 +26,9 @@ zero.core.Thruster = CT.Class({
 					elbow: {x: 0}
 				}
 			},
+			// a push along the floor (eg a mop's - an item's thrust: see thrust()): the hand out and
+			// down to the waist, leaning in (the spine's thrust), the head pushed ~20 further out
+			mop: {clavicle: {y: 0}, shoulder: {x: -0.6, y: 0}, elbow: {x: -0.3}, wrist: {x: 0.2}},
 			unthrust: {clavicle: {y: 0}, shoulder: {x: 0, y: 0, z: 0}, elbow: {x: 0}, wrist: {x: 0}},
 			down: {shoulder: {x: 0}, elbow: {x: 0}, wrist: {x: 0.5}},
 			up: {shoulder: {x: -Math.PI}, elbow: {x: 0}, wrist: {x: 0}},
@@ -117,9 +123,11 @@ zero.core.Thruster = CT.Class({
 			return this.thrust(side);
 		this[this.flags[side].swinging ? "downthrust" : "upthrust"](side);
 	},
+	// (the held item's own thrust, if it has one - eg a mop's: see zero.base.items - arms and/or spine)
 	thrust: function(side) {
-		this.set("thrust", "arms", side);
-		this.set("thrust");
+		var held = this.body.holding(side), move = held && held.opts.thrust, tz = this.thrusters;
+		this.set(tz.arms[move] ? move : "thrust", "arms", side);
+		this.set(tz.spine[move] ? move : "thrust");
 	},
 	downthrust: function(side) {
 		if (this.flags[side].thrusting) return;
