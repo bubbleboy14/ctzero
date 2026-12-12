@@ -1,9 +1,31 @@
 zero.core.Panel = CT.Class({
 	CLASSNAME: "zero.core.Panel",
 	kinds: ["button", "switch", "lever"],
+	// a breaker panel: opts.breakers - true (every circuit in the room's tree - see
+	// zero.core.Appliance.initCircuits()) or a list of circuit names - a breaker (a switch: see
+	// Breaker) for each, after any other switches. the tree's root (default) is labeled "main"
+	breakerSwitches: function() {
+		const oz = this.opts, r = zero.core.current.room, names = [], walk = function(tree) {
+			for (const c in tree) {
+				names.push(c);
+				walk(tree[c]);
+			}
+		};
+		if (Array.isArray(oz.breakers))
+			names.push(...oz.breakers);
+		else
+			walk(r && r.opts.electrical && r.opts.electrical.circuits || {});
+		return names.map(name => ({
+			circuit: name,
+			label: name == "default" ? "main" : name,
+			subclass: PAN.Breaker
+		}));
+	},
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts, pad = oz.pad, zsurface = oz.depth / 2;
 		let i, kind, items, xstep, x, y, p, kwidth, width, height, rows = 0;
+		if (oz.breakers)
+			oz.switch = oz.switch.concat(this.breakerSwitches());
 		for (kind of this.kinds)
 			if (oz[kind].length)
 				rows += 1;
@@ -48,8 +70,8 @@ zero.core.Panel = CT.Class({
 			return this[ops[0]].toggle();
 		CT.modal.choice({
 			prompt: "what do you toggle?",
-			data: ops,
-			cb: op => this[op].toggle()
+			data: ops.map(op => ({ name: this[op].opts.label || op, op: op })), // (eg a breaker's circuit)
+			cb: sel => this[sel.op].toggle()
 		});
 	},
 	options: function() {
@@ -205,6 +227,28 @@ PAN.Switch = PC.switch = CT.Class({
 		});
 	}
 }, PAN.Flipper);
+
+// a breaker (see Panel.breakerSwitches()): a switch for a circuit that may already be off (the
+// circuits outlast a zone - a breaker tripped here leaves its circuit off everywhere, till it's
+// reset) - so it starts out as its circuit is (not opts.off), and switches it back on with the
+// power it's getting (its own - not the panel's)
+PAN.Breaker = CT.Class({
+	CLASSNAME: "zero.core.Panel.Breaker",
+	toggle: function() {
+		const c = zero.core.Appliance.circuit(this.opts.circuit);
+		this._off = !this._off;
+		this.sfx(zero.core.Appliance.audio.switch);
+		this.adjust("rotation", "x", this._off ? P4 : -P4);
+		c.flip(!this._off, c.power);
+	},
+	onready: function() {
+		const c = zero.core.Appliance.circuit(this.opts.circuit);
+		if (this._off != !c.isOn) {
+			this._off = !c.isOn;
+			this.adjust("rotation", "x", this._off ? P4 : -P4);
+		}
+	}
+}, PAN.Switch);
 
 PAN.Lever = PC.lever = CT.Class({
 	CLASSNAME: "zero.core.Panel.Lever",

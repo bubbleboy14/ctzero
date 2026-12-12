@@ -6,9 +6,12 @@ CT.require("zero.core.Appliance.Bulb");
 CT.require("zero.core.Appliance.Gate");
 CT.require("zero.core.Appliance.Elevator");
 CT.require("zero.core.Appliance.Computer");
+CT.require("zero.core.Appliance.Generator");
+CT.require("zero.core.Appliance.Meter");
 
 CT.require("zero.core.Appliance.Leaker");
 CT.require("zero.core.Appliance.WaterHeater");
+CT.require("zero.core.Appliance.Boiler");
 CT.require("zero.core.Appliance.Washer");
 CT.require("zero.core.Appliance.Dryer");
 CT.require("zero.core.Appliance.Fan");
