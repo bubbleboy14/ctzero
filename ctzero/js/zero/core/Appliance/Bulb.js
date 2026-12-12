@@ -387,6 +387,39 @@ zero.core.Appliance.Bulb.chained = ["desk", "table"]; // (lamps with pull chains
 				glows: [{ name: "globe", on: oz.glow || 0xfff2d8 }]
 			};
 		},
+		cage: function(oz) { // a work light: a bare bulb in a wire cage (radius), on a socket at the
+			// end of a conduit (down from the ceiling) - ribs and rings of black wire, a guard at the bottom
+			const R = oz.radius || 5, top = 4, bot = -7, ribs = 8, len = top - bot,
+				wire = { color: 0x1e1e1e, shininess: 40 }, steel = { color: 0x55585a, shininess: 50 },
+				pz = hang(oz, 9, steel, 0.6).concat([{
+					name: "socket",
+					cylinderGeometry: [1.6, 1.8, 4, 16],
+					position: [0, 7, 0],
+					material: { color: 0x2a2a2a, shininess: 30 }
+				}, {
+					name: "collar", // (the cage's mount)
+					cylinderGeometry: [R + 0.3, R + 0.3, 1.2, 24],
+					position: [0, top + 0.6, 0],
+					material: steel
+				}, {
+					name: "glow",
+					sphereGeometry: 2.6,
+					scale: [1, 1.35, 1],
+					position: [0, 0.5, 0],
+					material: { color: 0xfff4d6, shininess: 100 }
+				}]);
+			for (let i = 0; i < ribs; i++) { // (the ribs: straight down from the collar)
+				const a = i * 2 * P / ribs;
+				pz.push({ name: "rib" + i, cylinderGeometry: [0.22, 0.22, len, 4],
+					position: [R * Math.cos(a), (top + bot) / 2, R * Math.sin(a)], material: wire });
+			}
+			[top - 3.5, bot + 3.5, bot].forEach((y, i) => pz.push({ name: "ring" + i,
+				torusGeometry: [R, 0.25, 4, 24], rotation: [P / 2, 0, 0], position: [0, y, 0], material: wire }));
+			[0, P / 2].forEach((a, i) => pz.push({ name: "guard" + i, // (crossed, across the bottom)
+				cylinderGeometry: [0.22, 0.22, 2 * R, 4], rotation: [0, a, P / 2],
+				position: [0, bot, 0], material: wire }));
+			return { parts: pz, glows: [{ name: "glow", on: oz.glow || 0xffe6a8 }] };
+		},
 		desk: function(oz) { // a banker's lamp, standing on a desk (its base at 0 - the bulb's position):
 			// a brass base and stem, a green glass shade (a half cylinder, long along x - opening down, a
 			// white lining) out over the base on an arm, a tube lamp in it, a pull chain. the stem's at
