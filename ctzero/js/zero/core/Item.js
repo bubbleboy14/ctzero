@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher", "driver"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -95,19 +95,34 @@ zero.core.Item = CT.Class({
 	// a wrench (see zero.base.items.wrench), thrust: whatever leaky appliance (see
 	// zero.core.Appliance.Leaker - a boiler, a sink...) its head's in stops leaking
 	wrench: function() {
-		var r = zero.core.current.room, hp = (this.head || this).position(null, true),
-			per = this.person, leaker;
-		r._electrical.concat(r._fixtures).some(function(kind) {
-			var t = r.getKind(kind, hp, true);
-			return t && t.fixLeak && (leaker = t);
-		});
-		this.log("wrench(): head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
-			leaker ? "- in " + leaker.name : "- nothing leaky");
+		var per = this.person, leaker = this.struck("fixLeak");
 		if (!leaker) return this.stow();
 		if (leaker.fixLeak())
 			per.sayone(["there - that should hold", "no more drips", "fixed it", "nice and tight"]);
 		else
 			per.sayone(["it's not leaking", "that's not leaking", "seems fine"]);
+	},
+	// a screwdriver (see zero.base.items.screwdriver), thrust: whatever appliance its head's in,
+	// if it's shorting (see zero.core.Appliance.short()), is fixed
+	screw: function() {
+		var per = this.person, app = this.struck("fixShort");
+		if (!app) return this.stow();
+		if (app.fixShort())
+			per.sayone(["there - good as new", "that's better", "fixed it", "no more sparks"]);
+		else
+			per.sayone(["it's working fine", "nothing wrong with that", "seems fine"]);
+	},
+	// (a tool - eg a wrench, a screwdriver) the appliance (or fixture) its head's in (over: see
+	// Thing.getKind() - justover) that has a method (eg fixLeak) - else undefined
+	struck: function(method) {
+		var r = zero.core.current.room, hp = (this.head || this).position(null, true), hit;
+		r._electrical.concat(r._fixtures).some(function(kind) {
+			var t = r.getKind(kind, hp, true);
+			return t && t[method] && (hit = t);
+		});
+		this.log(this.name + ": head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
+			hit ? "- in " + hit.name : "- nothing to fix");
+		return hit;
 	},
 	// (something carried from a shelf - eg a tool: see zero.core.Tool) back on its shelf, if
 	// it's in reach - eg a mop, thrust there with no puddle to mop
@@ -136,6 +151,7 @@ zero.core.Item = CT.Class({
 		this.food && this.eat();
 		this.mopper && this.mop();
 		this.wrencher && this.wrench();
+		this.driver && this.screw();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();

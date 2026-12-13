@@ -273,6 +273,32 @@ zero.base.items = {
 			material: { color: "#b8bcc0", shininess: 100, specular: "#ffffff" }
 		}]
 	},
+	screwdriver: { // a flathead: an amber plastic handle, a steel shaft, its tip forward (local y, out
+		// of the hand) - thrust it into a shorting appliance and it's fixed (see Item.screw()). on a
+		// shelf, it lies on the board (see zero.core.Tool)
+		variety: "driver",
+		rest: { lift: 1.7, rotation: [P2, 0, 0] },
+		cylinderGeometry: [1.5, 1.7, 10, 12],
+		rotation: [P2, 0, 0], // (pointing forward)
+		position: [0, -6, 4],
+		material: { color: "#d08a1c", shininess: 80, specular: "#ffffff", transparent: true, opacity: 0.9 },
+		parts: [{
+			name: "ferrule", // (where the shaft goes in)
+			cylinderGeometry: [0.9, 1.5, 1.5, 12],
+			position: [0, 5.7, 0],
+			material: { color: "#d08a1c", shininess: 80 }
+		}, {
+			name: "shaft",
+			cylinderGeometry: [0.4, 0.4, 11, 8],
+			position: [0, 11.5, 0],
+			material: { color: "#c0c4c8", shininess: 100, specular: "#ffffff" }
+		}, {
+			name: "head", // (the flat tip)
+			boxGeometry: [1.1, 1.6, 0.25],
+			position: [0, 17.6, 0],
+			material: { color: "#c0c4c8", shininess: 100, specular: "#ffffff" }
+		}]
+	},
 	"lacrosse stick": {
 		variety: "grabber",
 		cylinderGeometry: true,

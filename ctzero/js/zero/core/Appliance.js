@@ -4,6 +4,119 @@ zero.core.Appliance = CT.Class({
 	setPower: function(p) { // override?
 		this.power = p;
 	},
+	// (its circuit's power - see Circuit.feed()) through to setPower() - unless it's shorting
+	feed: function(p) {
+		this._fed = p;
+		this.setPower(this.shorting ? 0 : p);
+	},
+	// on the fritz: shorting (opts.shorted: it starts out that way - unless it's been fixed this
+	// session: see Appliance.shorts). no power gets through (see feed()): it's dead - but it
+	// sparks (in bursts, zapping), smokes, and its diode (if it has one) flashes orange. a
+	// screwdriver fixes it (see fixShort(), Item.screw())
+	short: function() {
+		if (!this.powered || this.shorting) return false;
+		this.shorting = true;
+		zero.core.Appliance.shorts[this.stateKey()] = true;
+		this.setPower(0);
+		this.isReady() && this.fritz();
+		return true;
+	},
+	fixShort: function() {
+		if (!this.shorting) return false;
+		this.shorting = false;
+		zero.core.Appliance.shorts[this.stateKey()] = false;
+		this.unfritz();
+		this.sound("click");
+		this.setPower(this._fed || 0);
+		this.setMode && this.setMode(); // (its diode, as it was - eg see Boiler)
+		return true;
+	},
+	stateKey: function() { // (its room's name and its own - for what lasts the session)
+		const r = zero.core.current.room;
+		return (r ? r.name : "") + ":" + this.name;
+	},
+	// where its sparks fly from: opts.fritzAt (a local position), else its diode, else its top
+	fritzSpot: function() {
+		const oz = this.opts, d = this.diode;
+		if (oz.fritzAt) return oz.fritzAt;
+		if (d && d.opts && d.opts.position) return d.opts.position;
+		return [0, this.getRadii().y, 0];
+	},
+	diodeColor: function(c) { // (a Bulb diode - or a plain glowing part: see Generator)
+		const d = this.diode;
+		if (!d || !d.isReady || !d.isReady()) return;
+		if (d.setColor) return d.setColor(c);
+		d.material && d.material.color.setHex(c);
+		d.material && d.material.emissive && d.material.emissive.setHex(c);
+	},
+	// the show (see short()): sparks and smoke (its own parts, ticked here), bursts, the flashing
+	fritz: function() {
+		const pos = this.fritzSpot(), origin = new THREE.Vector3(), zcu = zero.core.util;
+		if (this._fritzTick) return;
+		this.sparks = this.attach({
+			name: "sparks",
+			kind: "particles",
+			thing: "Particles",
+			drip: false, // (bursts - see below)
+			count: 24,
+			velocity: [0, 50, 0],
+			acceleration: [0, -160, 0],
+			velVariance: [90, 50, 90],
+			dissolve: 0.6,
+			pmat: {
+				opacity: 0,
+				alphaTest: 0.1,
+				shininess: 150,
+				color: 0xffe9a0, // (electric: white-hot yellow - not a fire's red)
+				emissive: 0xffb030,
+				transparent: true
+			},
+			position: pos
+		});
+		this.smoke = this.attach({
+			name: "smoke",
+			kind: "particles",
+			thing: "Particles",
+			size: 3,
+			sizeVariance: 4,
+			position: [pos[0], pos[1] + 4, pos[2]]
+		});
+		this._fritzTick = dts => {
+			if (this.removed) return this.unfritz();
+			this.sparks.isReady() && this.sparks.tick(dts);
+			this.smoke.isReady() && this.smoke.tick(dts);
+		};
+		zcu.ontick(this._fritzTick);
+		const burst = () => {
+			if (this.removed || !this.shorting) return;
+			this.sound("zap");
+			this.sparks.isReady() && this.sparks.release(6 + CT.data.random(10), origin);
+			this._fritzer = setTimeout(burst, 400 + CT.data.random(2400));
+		};
+		this._fritzer = setTimeout(burst, 300);
+		this._flash = 0;
+		this._flasher = setInterval(() => {
+			if (this.removed) return this.unfritz();
+			this.diodeColor((this._flash = 1 - this._flash) ? 0xff8800 : 0x000000);
+		}, 250);
+	},
+	unfritz: function() {
+		clearTimeout(this._fritzer);
+		clearInterval(this._flasher);
+		if (this._fritzTick) {
+			zero.core.util.untick(this._fritzTick);
+			delete this._fritzTick;
+		}
+		if (!this.removed)
+			["sparks", "smoke"].forEach(p => this[p] && this.detach(p));
+		delete this.sparks;
+		delete this.smoke;
+	},
+	// (see init()) on the fritz from the start? (opts.shorted - or as it was left this session)
+	initShort: function() {
+		const sz = zero.core.Appliance.shorts, key = this.stateKey();
+		this.shorting = this.powered && ((key in sz) ? sz[key] : !!this.opts.shorted);
+	},
 	plug: function(circuit) {
 		this.circuit = zero.core.Appliance.circuit(circuit);
 		this.circuit.plug(this);
@@ -184,8 +297,10 @@ zero.core.Appliance = CT.Class({
 			this.powered = this.opts.powered;
 		if (zero.core.Appliance.containers.includes(this.opts.kind))
 			this.opts.lockable = true; // (in a game, a container can be locked - see vu.game.Scene.unlock())
+		this.onReady(this.initShort); // (before it's plugged in: shorting, nothing gets through)
 		this.onReady(this.initCircuit);
 		this.onReady(this.stow);
+		this.onReady(() => this.shorting && this.fritz());
 	}
 }, zero.core.Thing);
 
@@ -195,6 +310,7 @@ zero.core.Appliance.kinds = function() { // everything built as an Appliance, ei
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
 };
+zero.core.Appliance.shorts = {}; // shorting this session (see short()) - stateKey() -> true/false (fixed)
 zero.core.Appliance.containers = ["fridge", "microwave", "oven"]; // (things go in them - see stow())
 zero.core.Appliance.templates = {}; // filled in by one
 

@@ -911,8 +911,8 @@ zero.core.Thing = CT.Class({
 		CT.data.remove(this.parts, thing);
 		delete this[cname];
 		if (thing.opts.kind && this[thing.opts.kind]) {
-			delete this[thing.opts.kind][thing.opts.name];
-			if (!Object.keys(this[thing.opts.kind]))
+			delete this[thing.opts.kind][thing.name]; // (its name - given or made up: see attach())
+			if (!Object.keys(this[thing.opts.kind]).length)
 				delete this[thing.opts.kind];
 		}
 	},

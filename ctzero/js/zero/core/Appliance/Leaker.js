@@ -23,16 +23,12 @@ zero.core.Appliance.Leaker = CT.Class({
 		if (!this.leaking()) return false;
 		clearTimeout(this.dripper);
 		delete this.dripper;
-		zero.core.Appliance.Leaker.fixed[this.fixKey()] = true;
+		zero.core.Appliance.Leaker.fixed[this.stateKey()] = true;
 		this.sound("lever");
 		return true;
 	},
-	fixKey: function() { // (its room's name and its own)
-		const r = zero.core.current.room;
-		return (r ? r.name : "") + ":" + this.name;
-	},
 	isFixed: function() {
-		return !!zero.core.Appliance.Leaker.fixed[this.fixKey()];
+		return !!zero.core.Appliance.Leaker.fixed[this.stateKey()];
 	},
 	onready: function() {
 		if (!this.leaks()) return;
@@ -64,5 +60,5 @@ zero.core.Appliance.Leaker = CT.Class({
 	}
 }, zero.core.Appliance);
 
-// leaks fixed (see fixLeak()) this session - fixKey() -> true
+// leaks fixed (see fixLeak()) this session - stateKey() -> true
 zero.core.Appliance.Leaker.fixed = {};

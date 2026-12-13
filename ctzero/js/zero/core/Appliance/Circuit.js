@@ -12,10 +12,10 @@ zero.core.Appliance.Circuit = CT.Class({
 		if (!this.isOn)
 			p = 0;
 		for (let aname in this.appliances)
-			this.appliances[aname].setPower(p);
+			zero.core.Appliance.Circuit.feed(this.appliances[aname], p);
 	},
 	plug: function(appliance) {
-		appliance.setPower(this.isOn ? this.power : 0); // (switched off: see flip())
+		zero.core.Appliance.Circuit.feed(appliance, this.isOn ? this.power : 0); // (switched off: see flip())
 		this.appliances[appliance.name] = appliance;
 	},
 	// what it's feeding: its powered appliances (here, and down its switched-on sub-circuits) -
@@ -47,6 +47,12 @@ zero.core.Appliance.Circuit = CT.Class({
 		this.appliances = {};
 	}
 });
+
+// power to what's plugged in: an appliance's feed() (it may not let it through - see
+// Appliance.short()), a sub-circuit's setPower()
+zero.core.Appliance.Circuit.feed = function(app, p) {
+	app.feed ? app.feed(p) : app.setPower(p);
+};
 
 const circs = zero.core.Appliance.circuitry = {};
 
