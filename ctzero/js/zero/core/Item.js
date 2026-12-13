@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -92,6 +92,23 @@ zero.core.Item = CT.Class({
 		if (sc > oz.dry)
 			pud.drip(-Math.min(oz.sop, sc - oz.dry));
 	},
+	// a wrench (see zero.base.items.wrench), thrust: whatever leaky appliance (see
+	// zero.core.Appliance.Leaker - a boiler, a sink...) its head's in stops leaking
+	wrench: function() {
+		var r = zero.core.current.room, hp = (this.head || this).position(null, true),
+			per = this.person, leaker;
+		r._electrical.concat(r._fixtures).some(function(kind) {
+			var t = r.getKind(kind, hp, true);
+			return t && t.fixLeak && (leaker = t);
+		});
+		this.log("wrench(): head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
+			leaker ? "- in " + leaker.name : "- nothing leaky");
+		if (!leaker) return this.stow();
+		if (leaker.fixLeak())
+			per.sayone(["there - that should hold", "no more drips", "fixed it", "nice and tight"]);
+		else
+			per.sayone(["it's not leaking", "that's not leaking", "seems fine"]);
+	},
 	// (something carried from a shelf - eg a tool: see zero.core.Tool) back on its shelf, if
 	// it's in reach - eg a mop, thrust there with no puddle to mop
 	stow: function() {
@@ -118,6 +135,7 @@ zero.core.Item = CT.Class({
 		this.tape && this.insert();
 		this.food && this.eat();
 		this.mopper && this.mop();
+		this.wrencher && this.wrench();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();

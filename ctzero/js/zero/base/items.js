@@ -239,6 +239,40 @@ zero.base.items = {
 			}]
 		}]
 	},
+	wrench: { // a combination wrench: chrome, open jaws at the head end (forward - local y, out of
+		// the hand), a box end at the back - thrust it into a leaky appliance and the leak's fixed
+		// (see Item.wrench()). on a shelf, it lies flat on the board (see zero.core.Tool)
+		variety: "wrencher",
+		rest: { lift: 1, rotation: [P2, 0, 0] },
+		boxGeometry: [3.2, 24, 1.2],
+		rotation: [P2, P2, 0], // (pointing forward, on edge)
+		position: [0, -6, 10],
+		material: { color: "#b8bcc0", shininess: 100, specular: "#ffffff" },
+		parts: [{
+			name: "head",
+			position: [0, 13, 0],
+			parts: [{
+				name: "palm", // (the jaws' base)
+				boxGeometry: [8, 3, 1.6],
+				material: { color: "#b8bcc0", shininess: 100, specular: "#ffffff" }
+			}, {
+				name: "jaw0",
+				boxGeometry: [2, 5, 1.6],
+				position: [-2.8, 3.5, 0],
+				material: { color: "#b8bcc0", shininess: 100, specular: "#ffffff" }
+			}, {
+				name: "jaw1",
+				boxGeometry: [2, 5, 1.6],
+				position: [2.8, 3.5, 0],
+				material: { color: "#b8bcc0", shininess: 100, specular: "#ffffff" }
+			}]
+		}, {
+			name: "boxend",
+			torusGeometry: [2.6, 0.9, 6, 16],
+			position: [0, -13.5, 0],
+			material: { color: "#b8bcc0", shininess: 100, specular: "#ffffff" }
+		}]
+	},
 	"lacrosse stick": {
 		variety: "grabber",
 		cylinderGeometry: true,

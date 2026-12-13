@@ -314,8 +314,7 @@ zero.core.Shelf = CT.Class({
 				// levels are built - eg items set in an environment, without positions)
 				y = this["level" + lev].opts.position[1] + (rest // (a tool: lift over the board - else a book)
 					? oz.thickness / 2 + (rest.lift || 2) : 8);
-			item.position = [x, y, 0];
-			rest && rest.rotation && !item.rotation && (item.rotation = rest.rotation);
+			item.position = [x, y, 0]; // (a tool's lying as its rest.rotation has it - see zero.core.Tool)
 		}
 		this.attach(item);
 	},
