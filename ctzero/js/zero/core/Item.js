@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher", "driver"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher", "driver", "hammerer"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -112,6 +112,28 @@ zero.core.Item = CT.Class({
 		else
 			per.sayone(["it's working fine", "nothing wrong with that", "seems fine"]);
 	},
+	// a hammer (see zero.base.items.hammer), thrust: the boards (see zero.core.Boards - a portal's
+	// block) its head's at take a whack - a plank loosens, or comes off (and once they're all off,
+	// the portal's open)
+	hammer: function() {
+		var per = this.person, hp = (this.head || this).position(null, true), boards, res;
+		zero.core.current.room.perKind("portal", function(p) {
+			if (!boards && p.block && p.block.hits && p.block.hits(hp))
+				boards = p.block;
+		});
+		this.log("hammer(): head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
+			boards ? "- at " + boards.opts.key : "- no boards");
+		if (!boards) return this.stow();
+		res = boards.knock(hp);
+		if (res == "back")
+			per.sayone(["they're nailed on from the other side", "i can't get at the nails from here"]);
+		else if (res == "off")
+			per.sayone(["one down", "there goes one", "that's one"]);
+		else if (res == "clear")
+			per.sayone(["that's the last of them", "it's open!", "all clear"]);
+		else if (!res)
+			per.sayone(["there's nothing left to knock off", "it's already open"]);
+	},
 	// (a tool - eg a wrench, a screwdriver) the appliance (or fixture) its head's in (over: see
 	// Thing.getKind() - justover) that has a method (eg fixLeak) - else undefined
 	struck: function(method) {
@@ -152,6 +174,7 @@ zero.core.Item = CT.Class({
 		this.mopper && this.mop();
 		this.wrencher && this.wrench();
 		this.driver && this.screw();
+		this.hammerer && this.hammer();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();

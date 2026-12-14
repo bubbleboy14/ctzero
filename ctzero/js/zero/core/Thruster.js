@@ -9,6 +9,7 @@ zero.core.Thruster = CT.Class({
 			// (an item's thrust - see thrust()) a mop's push: bent over it - the same lean as the
 			// thrust's (its arm pose counts on it: see arms.mop), but looking down at the floor
 			mop: {lumbar: {x: 0.3}, ribs: {x: 0.4}, neck: {x: 0.3}},
+			hammer: {lumbar: {x: 0.3}, ribs: {x: 0.4}, neck: {x: 0.3}}, // (the same lean - see arms.hammer)
 			unthrust: {lumbar: {x: 0}, ribs: {x: 0}, neck: {x: 0}}
 		},
 		arms: {
@@ -29,6 +30,9 @@ zero.core.Thruster = CT.Class({
 			// a push along the floor (eg a mop's - an item's thrust: see thrust()): the hand out and
 			// down to the waist, leaning in (the spine's thrust), the head pushed ~20 further out
 			mop: {clavicle: {y: 0}, shoulder: {x: -0.6, y: 0}, elbow: {x: -0.3}, wrist: {x: 0.2}},
+			// a low swing (eg a hammer's, at boards over a hole low in a wall): leaning in, the arm
+			// out and down - the head ~50 up off the floor, ~50 out (see harness/pose/held.js)
+			hammer: {clavicle: {y: 0}, shoulder: {x: -1.1, y: 0}, elbow: {x: -0.3}, wrist: {x: 0.5}},
 			unthrust: {clavicle: {y: 0}, shoulder: {x: 0, y: 0, z: 0}, elbow: {x: 0}, wrist: {x: 0}},
 			down: {shoulder: {x: 0}, elbow: {x: 0}, wrist: {x: 0.5}},
 			up: {shoulder: {x: -Math.PI}, elbow: {x: 0}, wrist: {x: 0}},

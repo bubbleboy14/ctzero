@@ -249,6 +249,10 @@ zero.core.Thing = CT.Class({
 //				sz.y.bounds.max = sz.y.bounds.min;
 		}
 	},
+	// a portal that's blocked (opts.block - eg boarded up: see zero.core.Boards) - you can't go through
+	blocked: function() {
+		return !!(this.block && this.block.blocking && this.block.blocking());
+	},
 	overlaps: function(pos, radii, checkY) {
 		if (!this.isReady()) return;
 		var bz = this.getBounds(), check = this._.checkOver;
@@ -1228,8 +1232,11 @@ zero.core.Thing = CT.Class({
 		this.isport = opts.kind == "portal";
 		this.ischest = opts.variety == "chest";
 		opts.lockable = this.isport || this.ischest;
-		if (this.isport)
+		if (this.isport) {
 			opts.state = "threshold";
+			if (opts.block && zc.Boards && zc.Boards.part) // (boarded up - see zero.core.Boards, blocked())
+				opts.parts = opts.parts.concat([zc.Boards.part(opts)]);
+		}
 		if (opts.autoplay == "tap") {
 			var playPause = this.playPause;
 			opts.onclick = function() {

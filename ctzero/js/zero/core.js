@@ -52,6 +52,7 @@ CT.require("zero.core.Room");
 CT.require("zero.core.Book");
 CT.require("zero.core.Tape");
 CT.require("zero.core.Tool");
+CT.require("zero.core.Boards");
 CT.require("zero.core.Shelf");
 CT.require("zero.core.Shelving");
 CT.require("zero.core.Puddle");

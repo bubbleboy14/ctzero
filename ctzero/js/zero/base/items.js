@@ -299,6 +299,45 @@ zero.base.items = {
 			material: { color: "#c0c4c8", shininess: 100, specular: "#ffffff" }
 		}]
 	},
+	hammer: { // a claw hammer: a wooden handle, out of the hand (local y), its steel head across the
+		// end (along local z: its face down, its claw up, held) - thrust it at boards nailed over a
+		// portal (a low swing: Thruster's hammer) and they come off, a plank at a time (see
+		// Item.hammer(), zero.core.Boards). on a shelf, it lies on its side (see zero.core.Tool)
+		variety: "hammerer",
+		thrust: "hammer", // (see zero.core.Thruster.thrusters.arms)
+		rest: { lift: 1.6, rotation: [0, 0, P2] },
+		cylinderGeometry: [1.2, 1.5, 26, 10],
+		rotation: [P2, 0, 0], // (pointing forward)
+		position: [0, -6, 9], // (gripped near its end)
+		material: { color: "#a77b4a", shininess: 30 },
+		parts: [{
+			name: "head",
+			position: [0, 13.5, 0],
+			parts: [{
+				name: "block",
+				boxGeometry: [2.6, 2.8, 9],
+				material: { color: "#55595d", shininess: 90, specular: "#bbbbbb" }
+			}, {
+				name: "face",
+				cylinderGeometry: [1.6, 1.6, 2.6, 12],
+				rotation: [P2, 0, 0],
+				position: [0, 0, 5.6],
+				material: { color: "#8a8e92", shininess: 110, specular: "#ffffff" }
+			}, {
+				name: "claw0",
+				boxGeometry: [0.9, 2, 6],
+				rotation: [0.35, 0, 0],
+				position: [-0.75, -0.6, -6.8],
+				material: { color: "#55595d", shininess: 90, specular: "#bbbbbb" }
+			}, {
+				name: "claw1",
+				boxGeometry: [0.9, 2, 6],
+				rotation: [0.35, 0, 0],
+				position: [0.75, -0.6, -6.8],
+				material: { color: "#55595d", shininess: 90, specular: "#bbbbbb" }
+			}]
+		}]
+	},
 	"lacrosse stick": {
 		variety: "grabber",
 		cylinderGeometry: true,
