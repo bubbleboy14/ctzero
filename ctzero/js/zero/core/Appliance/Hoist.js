@@ -366,11 +366,9 @@ zero.core.Appliance.Hoist = CT.Class({
 			paint: { color: 0x3f5a4a, shininess: 25, specular: 0x222222 }, // (machinery green)
 			steel: { color: 0x2a2c2e, shininess: 40 },
 			rope: { color: 0x8a8478, shininess: 60, specular: 0x444444 },
-			// its leak (see Leaker): oil - dark, and slow
-			puddle: {
-				halfSphere: 30,
-				material: { color: 0x1c1408, shininess: 140, specular: 0x886644 }
-			},
+			// its leak (see Leaker): oil - dark (see oil), and slow. (puddle: its size - see init())
+			puddle: { halfSphere: 30 },
+			oil: { color: 0x1c1408, shininess: 140, specular: 0x886644 },
 			drip: {
 				rate: 9000,
 				size: 0.01
@@ -379,6 +377,9 @@ zero.core.Appliance.Hoist = CT.Class({
 			ambon: false,
 			audroot: "zero.core.Appliance"
 		}, this.opts);
+		// its puddle: oil, whatever its size (CT.merge() is shallow - an environment's puddle (eg a
+		// bigger one) would otherwise drop the oil's look for the default, water)
+		this.opts.puddle = CT.merge(this.opts.puddle, { halfSphere: 30, material: this.opts.oil });
 		this._speed = 0;
 		this._floor = 0;
 		this.onReady(() => {
