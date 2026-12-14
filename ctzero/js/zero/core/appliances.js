@@ -20,6 +20,7 @@ CT.require("zero.core.Appliance.Fridge");
 CT.require("zero.core.Appliance.Microwave");
 CT.require("zero.core.Appliance.Vcr");
 CT.require("zero.core.Appliance.Oven");
+CT.require("zero.core.Appliance.Toaster");
 CT.require("zero.core.Appliance.Toilet");
 CT.require("zero.core.Appliance.Sink");
 CT.require("zero.core.Appliance.Bathtub");

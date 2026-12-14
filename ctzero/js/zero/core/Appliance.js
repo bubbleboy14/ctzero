@@ -310,14 +310,14 @@ zero.core.Appliance = CT.Class({
 	}
 }, zero.core.Thing);
 
-zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "vcr"]; // electrical
+zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
 zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
 };
 zero.core.Appliance.shorts = {}; // shorting this session (see short()) - stateKey() -> true/false (fixed)
-zero.core.Appliance.containers = ["fridge", "microwave", "oven"]; // (things go in them - see stow())
+zero.core.Appliance.containers = ["fridge", "microwave", "oven", "toaster"]; // (things go in them - see stow())
 zero.core.Appliance.templates = {}; // filled in by one
 
 zero.core.Appliance.tmpopts = function(app) {

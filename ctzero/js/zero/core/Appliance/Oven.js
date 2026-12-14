@@ -167,9 +167,11 @@ zero.core.Appliance.Oven = CT.Class({
 		});
 	},
 	// the door: a frame around a glass window (see-through), with a handle. hinged at its
-	// bottom (see open())
+	// bottom (see open()). (oz.window: the window's [width, height, rise] - fractions of the
+	// door's; oz.handleSize: the handle bar's thickness - eg a toaster oven's: see Toaster)
 	doorParts: function(dw, dh) {
-		const oz = this.opts, dt = oz.doorThickness, ww = dw * 0.6, wh = dh * 0.45, wy = dh * 0.05,
+		const oz = this.opts, dt = oz.doorThickness, win = oz.window, hs = oz.handleSize,
+			ww = dw * win[0], wh = dh * win[1], wy = dh * win[2],
 			sw = (dw - ww) / 2, wt = wy + wh / 2, wb = wy - wh / 2,
 			frame = (name, geo, pos) => CT.merge(oz.door, {
 				name: name,
@@ -190,8 +192,8 @@ zero.core.Appliance.Oven = CT.Class({
 			},
 			CT.merge(oz.handle, {
 				name: "handle",
-				boxGeometry: [dw * 0.7, 2, 2],
-				position: [0, dh / 2 - 4, dt / 2 + 2],
+				boxGeometry: [dw * 0.7, hs, hs],
+				position: [0, dh / 2 - 2 * hs, dt / 2 + hs],
 				material: { color: 0x999999, shininess: 80 }
 			})
 		];
@@ -284,6 +286,8 @@ zero.core.Appliance.Oven.dims = {
 	liningColor: 0x1e1e1e,
 	glassColor: 0x101010,
 	glassOpacity: 0.35,
+	window: [0.6, 0.45, 0.05], // (the door's window: see doorParts())
+	handleSize: 2,
 	lightColor: 0xfff2c8, // (open, not baking)
 	lightIntensity: 0.15,
 	bakeLightColor: 0xff5a20,
