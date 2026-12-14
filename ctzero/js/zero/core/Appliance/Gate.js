@@ -73,6 +73,11 @@ zero.core.Appliance.Gate = CT.Class({
 		return !this._inUse && zero.core.Appliance.prototype.overlaps.call(this, pos, radii, checkY);
 	},
 	open: function(cb) {
+		if (this.blocked()) { // (eg chained shut - see Thing.blockade(), zero.core.Chain)
+			this.block.rattle && this.block.rattle();
+			const per = zero.core.current.person;
+			return per && per.sayone(this.block.blockedSay());
+		}
 		this.do(this.opts.opener, cb);
 	},
 	setSliders: function() {

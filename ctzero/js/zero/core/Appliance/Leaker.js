@@ -30,9 +30,11 @@ zero.core.Appliance.Leaker = CT.Class({
 	isFixed: function() {
 		return !!zero.core.Appliance.Leaker.fixed[this.stateKey()];
 	},
+	// (its puddle - under it, or under opts.leakAt: [x, y, z], from its center - eg out front)
 	onready: function() {
 		if (!this.leaks()) return;
-		const p = this.position(), r = zero.core.current.room;
+		const la = this.opts.leakAt, r = zero.core.current.room,
+			p = la ? (this.group.updateMatrixWorld(true), this.group.localToWorld(new THREE.Vector3(...la))) : this.position();
 		this.puddle = r.addObject(CT.merge(this.opts.puddle, {
 			thing: "Puddle",
 			name: this.name + "_puddle",

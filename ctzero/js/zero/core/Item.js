@@ -49,9 +49,40 @@ zero.core.Item = CT.Class({
 			}
 		}
 	},
+	// a key, thrust: a padlock (a block - eg a gate's chain: see zero.core.Chain) its head's at -
+	// unlocked, if it fits - else (a game) the game's unlocker (see vu.game.Scene.unlock()) - else
+	// back on its shelf, if that's in reach
 	unlock: function() {
-		var unlocker = zero.core.current.unlocker;
-		unlocker && unlocker(this) && this.unhold();
+		var per = this.person, lock = this.blockAt("unlock"), res,
+			unlocker = zero.core.current.unlocker;
+		if (lock) {
+			res = lock.unlock(this.opts.name);
+			if (res == "open")
+				per.sayone(["the key fits!", "unlocked", "there we go", "it's open"]);
+			else if (res == "wrong")
+				per.sayone(["it doesn't fit", "wrong key", "that's not the right key"]);
+			else
+				per.sayone(["it's already open", "that's unlocked"]);
+			return;
+		}
+		if (unlocker)
+			return unlocker(this) && this.unhold();
+		this.stow();
+	},
+	// the block (a portal's or a gate's - eg boards, a chain: see Thing.blockade()) its head's at
+	// (see the block's hits()), that has a method (eg knock, unlock) - else undefined
+	blockAt: function(method) {
+		var r = zero.core.current.room, hp = (this.head || this).position(null, true), hit;
+		["portal", "gate"].forEach(function(kind) {
+			r.perKind(kind, function(t) {
+				var b = t.block;
+				if (!hit && b && b[method] && b.hits && b.hits(hp))
+					hit = b;
+			});
+		});
+		this.log(this.name + ": head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
+			hit ? "- at " + hit.opts.key : "- no block");
+		return hit;
 	},
 	// a tape (see zero.core.Tape), carried: into the vcr in reach, which plays it - else, if
 	// its shelf's in reach, back on it
@@ -109,22 +140,18 @@ zero.core.Item = CT.Class({
 		if (!app) return this.stow();
 		if (app.fixShort())
 			per.sayone(["there - good as new", "that's better", "fixed it", "no more sparks"]);
+		else if (app.shorting) // (the trouble's elsewhere - see Appliance.short(): fritzes)
+			per.sayone(["the problem's not here", "nothing wrong with this part", "it must be the machine"]);
 		else
 			per.sayone(["it's working fine", "nothing wrong with that", "seems fine"]);
 	},
 	// a hammer (see zero.base.items.hammer), thrust: the boards (see zero.core.Boards - a portal's
-	// block) its head's at take a whack - a plank loosens, or comes off (and once they're all off,
-	// the portal's open)
+	// or a gate's block) its head's at take a whack - a plank loosens, or comes off (and once
+	// they're all off, it's open)
 	hammer: function() {
-		var per = this.person, hp = (this.head || this).position(null, true), boards, res;
-		zero.core.current.room.perKind("portal", function(p) {
-			if (!boards && p.block && p.block.hits && p.block.hits(hp))
-				boards = p.block;
-		});
-		this.log("hammer(): head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
-			boards ? "- at " + boards.opts.key : "- no boards");
+		var per = this.person, boards = this.blockAt("knock"), res;
 		if (!boards) return this.stow();
-		res = boards.knock(hp);
+		res = boards.knock((this.head || this).position(null, true));
 		if (res == "back")
 			per.sayone(["they're nailed on from the other side", "i can't get at the nails from here"]);
 		else if (res == "off")

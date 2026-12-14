@@ -206,9 +206,21 @@ PAN.Flipper = CT.Class({
 		this.adjust("rotation", "x", this._off ? P4 : -P4);
 		appy.circuit(oz.circuit).flip(!this._off, oz.panel.power);
 	},
-	onready: function() { // starting off (opts.off)? switch its circuit off to match
-		const oz = this.opts;
-		this._off && zero.core.Appliance.circuit(oz.circuit).flip(false, oz.panel.power);
+	// starting off (opts.off)? switch its circuit off to match. sticky: only the first time (this
+	// session) - after that, it's as it was left (eg a switch for a circuit in another zone - an
+	// elevator's: switched on here, it stays on, over there - see Flipper.stuck)
+	onready: function() {
+		const oz = this.opts, c = zero.core.Appliance.circuit(oz.circuit), stuck = PAN.Flipper.stuck;
+		if (oz.sticky && stuck[oz.circuit]) {
+			if (this._off != !c.isOn) {
+				this._off = !c.isOn;
+				this.adjust("rotation", "x", this._off ? P4 : -P4);
+			}
+			return;
+		}
+		if (oz.sticky)
+			stuck[oz.circuit] = true;
+		this._off && c.flip(false, oz.panel.power);
 	},
 	init: function(opts) {
 		this._off = !!(opts.off || this.opts.off);
@@ -218,6 +230,8 @@ PAN.Flipper = CT.Class({
 		}, this.opts);
 	}
 }, zero.core.Thing);
+
+PAN.Flipper.stuck = {}; // sticky switches' circuits, set this session (see Flipper.onready())
 
 PAN.Switch = PC.switch = CT.Class({
 	CLASSNAME: "zero.core.Panel.Switch",

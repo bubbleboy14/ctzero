@@ -338,6 +338,27 @@ zero.base.items = {
 			}]
 		}]
 	},
+	"padlock key": { // a small brass key: its bow (a ring) in the hand, its blade forward (local y) -
+		// thrust it at a padlock it fits (eg a gate's chain - see zero.core.Chain) and it's unlocked
+		// (see Item.unlock()). on a shelf, it lies flat (see zero.core.Tool)
+		variety: "key",
+		rest: { lift: 0.6, rotation: [P2, 0, 0] },
+		boxGeometry: [1.2, 6, 0.5], // (the blade)
+		rotation: [P2, 0, 0], // (pointing forward)
+		position: [0, -6, 6],
+		material: { color: "#c8a048", shininess: 100, specular: "#fff0c0" },
+		parts: [{
+			name: "bow",
+			torusGeometry: [2.2, 0.6, 6, 14],
+			position: [0, -4.8, 0],
+			material: { color: "#c8a048", shininess: 100, specular: "#fff0c0" }
+		}, {
+			name: "head", // (the bit - its teeth: what goes in the lock)
+			boxGeometry: [1.4, 1.6, 0.5],
+			position: [0.9, 2.2, 0],
+			material: { color: "#c8a048", shininess: 100, specular: "#fff0c0" }
+		}]
+	},
 	"lacrosse stick": {
 		variety: "grabber",
 		cylinderGeometry: true,

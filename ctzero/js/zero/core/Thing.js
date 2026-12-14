@@ -249,7 +249,17 @@ zero.core.Thing = CT.Class({
 //				sz.y.bounds.max = sz.y.bounds.min;
 		}
 	},
-	// a portal that's blocked (opts.block - eg boarded up: see zero.core.Boards) - you can't go through
+	// a portal or a gate's block (opts.block: a variety - "boards" (see zero.core.Boards), "chain"
+	// (zero.core.Chain) - or { variety, ... }): its part, added as it's assembled (see assemble())
+	blockade: function() {
+		const oz = this.opts, b = oz.block, zc = zero.core,
+			cls = b && zc[zc.Thing.blockers[typeof b == "string" ? b : b.variety]];
+		if (!cls || !cls.part || !(this.isport || oz.kind == "gate")) return;
+		if (oz.parts.some(p => p.name == "block")) return;
+		oz.parts = oz.parts.concat([cls.part(oz)]);
+	},
+	// blocked (opts.block - eg boarded up, chained shut: see blockade()) - you can't go through (a
+	// portal - see vu.portal.check()) or open it (a gate - see Gate.open())
 	blocked: function() {
 		return !!(this.block && this.block.blocking && this.block.blocking());
 	},
@@ -860,6 +870,7 @@ zero.core.Thing = CT.Class({
 			this.opts.parts.length = 0;
 			this.preassemble();
 		}
+		this.blockade();
 		this.opts.parts.forEach(p => this.attach(p));
 	},
 	removables: function() {
@@ -980,6 +991,7 @@ zero.core.Thing = CT.Class({
 			this.opts.parts = zero.core.util.cloneparts(this.opts.parts);
 			this.preassemble();
 		}
+		this.blockade();
 		var thiz = this, oz = this.opts, i = 0,
 			outer = this.outerGroup(),
 			iterator = function() {
@@ -1050,7 +1062,7 @@ zero.core.Thing = CT.Class({
 			if (typeof g == "number")
 				oz.geometry = new THREE.TorusGeometry(g, oz.torusTubeRadius);
 			else if (Array.isArray(g))
-				oz.geometry = new THREE.TorusGeometry(g[0], g[1], g[2], g[3]);
+				oz.geometry = new THREE.TorusGeometry(g[0], g[1], g[2], g[3], g[4]); // (g[4]: its arc - eg PI, a hoop)
 			else
 				oz.geometry = new THREE.TorusGeometry();
 		}
@@ -1232,11 +1244,8 @@ zero.core.Thing = CT.Class({
 		this.isport = opts.kind == "portal";
 		this.ischest = opts.variety == "chest";
 		opts.lockable = this.isport || this.ischest;
-		if (this.isport) {
+		if (this.isport)
 			opts.state = "threshold";
-			if (opts.block && zc.Boards && zc.Boards.part) // (boarded up - see zero.core.Boards, blocked())
-				opts.parts = opts.parts.concat([zc.Boards.part(opts)]);
-		}
 		if (opts.autoplay == "tap") {
 			var playPause = this.playPause;
 			opts.onclick = function() {
@@ -1275,6 +1284,7 @@ zero.core.Thing = CT.Class({
 	}
 });
 zero.core.Thing._things = {};
+zero.core.Thing.blockers = { boards: "Boards", chain: "Chain" }; // (opts.block varieties - see blockade())
 zero.core.Thing.get = function(key) {
 	return zero.core.Thing._things[key];
 };

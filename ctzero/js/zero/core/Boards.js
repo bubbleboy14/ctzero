@@ -110,6 +110,7 @@ zero.core.Boards = CT.Class({
 	},
 	// where a knocked-off plank lies: on the floor (whatever's under it), out in front, crosswise-ish
 	landing: function(plank, i) {
+		this.group.updateWorldMatrix(true, true); // (its portal's placement too - eg just built)
 		const r = this.rand("down" + i), g = plank.group, room = zero.core.current.room,
 			out = new THREE.Vector3(g.position.x + (r() - 0.5) * 20, g.position.y, 10 + r() * 22),
 			wp = this.group.localToWorld(out.clone()),
@@ -173,15 +174,18 @@ zero.core.Boards = CT.Class({
 
 zero.core.Boards.knocked = {}; // planks knocked off this session: key -> { i: true }
 
-// a portal's block part (see Thing.init()): pz - the portal's opts (block: "boards" or { variety:
-// "boards", width, height, planks, back, key })
+// a portal's (or a gate's) block part (see Thing.blockade()): pz - its opts (block: "boards" or {
+// variety: "boards", width, height, planks, back, key }) - sized to its planeGeometry (a gate:
+// width, height)
 zero.core.Boards.part = function(pz) {
 	const b = typeof pz.block == "string" ? { variety: pz.block } : pz.block,
-		pg = Array.isArray(pz.planeGeometry) ? pz.planeGeometry : [80, 80],
+		pg = Array.isArray(pz.planeGeometry) ? pz.planeGeometry : (pz.kind == "gate"
+			? [pz.width || 100, pz.height || 100] : [80, 80]),
 		r = zero.core.current.room, wd = pz.worldDoor;
 	return CT.merge(b, {
 		name: "block",
 		thing: "Boards",
+		position: [0, 0, pz.kind == "gate" ? (pz.thickness || 10) / 2 : 0], // (a gate's: on its door's face)
 		width: pg[0] + 8,
 		height: pg[1] * 0.75,
 		// (both ends of a world door share theirs - its link: eg basement-splitroom.a -> basement-splitroom)

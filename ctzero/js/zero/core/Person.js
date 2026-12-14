@@ -194,8 +194,15 @@ zero.core.Person = CT.Class({
 			- pos.x, spos.z - pos.z));
 		doafter && setTimeout(doafter, 500);
 	},
+	// (subject.opts.reach: how near the hand has to get - eg a lever in a cage: approach() stops
+	// short at the fence - else whatever the approach comes to)
 	touch: function(subject, cb, arm, approached, handCb, force, glopo) {
-		var zcu = zero.core.util, bod = this.body, bt = bod.torso, spy, contact = function() {
+		var zcu = zero.core.util, bod = this.body, bt = bod.torso, spy, me = this, contact = function() {
+			var reach = subject.opts && subject.opts.reach;
+			if (reach && bt.hands[arm].position(null, true).distanceTo(subject.position(null, true)) > reach) {
+				bod.springs.bow.target = 0;
+				return me.sayone(["i can't reach it", "it's out of reach", "i can't get to it"]);
+			}
 			cb && cb();
 			handCb && handCb(bt.hands[arm], subject);
 			bod.springs.bow.target = 0;

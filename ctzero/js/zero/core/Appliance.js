@@ -8,21 +8,24 @@ zero.core.Appliance = CT.Class({
 	feed: function(p) {
 		this._fed = p;
 		this.setPower(this.shorting ? 0 : p);
+		this.shorting && this.isReady() && (p ? this.fritz() : this.unfritz()); // (sparks only while it's live)
 	},
 	// on the fritz: shorting (opts.shorted: it starts out that way - unless it's been fixed this
-	// session: see Appliance.shorts). no power gets through (see feed()): it's dead - but it
-	// sparks (in bursts, zapping), smokes, and its diode (if it has one) flashes orange. a
-	// screwdriver fixes it (see fixShort(), Item.screw())
+	// session: see Appliance.shorts). no power gets through (see feed()): it's dead - but while
+	// its circuit's live, it sparks (in bursts, zapping), smokes, and its diode (if it has one)
+	// flashes orange. a screwdriver fixes it (see fixShort(), Item.screw()). opts.fritzes: false -
+	// the trouble's elsewhere (eg an elevator, whose machine's shorting, in another zone - see
+	// stateKey()): it's just dead (no show, nothing to fix here)
 	short: function() {
 		if (!this.powered || this.shorting) return false;
 		this.shorting = true;
 		zero.core.Appliance.shorts[this.stateKey()] = true;
 		this.setPower(0);
-		this.isReady() && this.fritz();
+		this.isReady() && this._fed && this.fritz();
 		return true;
 	},
 	fixShort: function() {
-		if (!this.shorting) return false;
+		if (!this.shorting || this.opts.fritzes === false) return false;
 		this.shorting = false;
 		zero.core.Appliance.shorts[this.stateKey()] = false;
 		this.unfritz();
@@ -31,8 +34,11 @@ zero.core.Appliance = CT.Class({
 		this.setMode && this.setMode(); // (its diode, as it was - eg see Boiler)
 		return true;
 	},
-	stateKey: function() { // (its room's name and its own - for what lasts the session)
+	// (its room's name and its own - for what lasts the session) - or opts.stateKey: shared (eg
+	// an elevator and its machine, in different zones: one's shorting, so's the other)
+	stateKey: function() {
 		const r = zero.core.current.room;
+		if (this.opts.stateKey) return this.opts.stateKey;
 		return (r ? r.name : "") + ":" + this.name;
 	},
 	// where its sparks fly from: opts.fritzAt (a local position), else its diode, else its top
@@ -51,8 +57,8 @@ zero.core.Appliance = CT.Class({
 	},
 	// the show (see short()): sparks and smoke (its own parts, ticked here), bursts, the flashing
 	fritz: function() {
+		if (this._fritzTick || this.opts.fritzes === false) return;
 		const pos = this.fritzSpot(), origin = new THREE.Vector3(), zcu = zero.core.util;
-		if (this._fritzTick) return;
 		this.sparks = this.attach({
 			name: "sparks",
 			kind: "particles",
@@ -300,11 +306,11 @@ zero.core.Appliance = CT.Class({
 		this.onReady(this.initShort); // (before it's plugged in: shorting, nothing gets through)
 		this.onReady(this.initCircuit);
 		this.onReady(this.stow);
-		this.onReady(() => this.shorting && this.fritz());
+		this.onReady(() => this.shorting && this._fed && this.fritz());
 	}
 }, zero.core.Thing);
 
-zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "vcr"]; // electrical
+zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "vcr"]; // electrical
 zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
