@@ -6,7 +6,7 @@ zero.core.Room = CT.Class({
 	},
 	_tickers: [],
 	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"],
-	_fixtures: ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "carpentry", "mirror", "planter", "aquarium"], // unpowered built-ins - environment.fixtures{}
+	_fixtures: ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "carpentry", "mirror", "planter", "aquarium"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
@@ -16,7 +16,7 @@ zero.core.Room = CT.Class({
 	_controllable: ["elevator", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "grinder", "dehumidifier", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "watermain"],
 	_togglable: ["waterheater", "boiler", "generator", "hoist", "compactor", "sump", "grinder", "dehumidifier", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "watermain"],
 	_usable: ["computer", "vcr"],
-	_openable: ["gate", "dehumidifier", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet"],
+	_openable: ["gate", "chutehatch", "dehumidifier", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet"],
 	_interactives: {
 		brittle: ["boulder", "stala"],
 		frozen: ["boulder", "stala"],
@@ -688,6 +688,8 @@ zero.core.Room = CT.Class({
 			pbase.subclass = zca.WaterHeater;
 		else if (cat == "watermain")
 			pbase.subclass = zca.WaterMain;
+		else if (cat == "chutehatch")
+			pbase.subclass = zca.ChuteHatch;
 		else
 			pbase.subclass = zca[CT.parse.capitalize(cat)];
 		if (typeof i != "number")

@@ -14,7 +14,9 @@ zero.core.Appliance.Compactor = CT.Class({
 	// button - powered): the platen comes out (strokeTime seconds), shoving the heap - crunching -
 	// on through into the receiver, and goes back (returnTime). a power cut stops it where it is
 	// (back on: it goes on). its heap is kept for the session (see Compactor.state) - come back
-	// later and there's more
+	// later and there's more. and whatever's sent down the chute from upstairs (see ChuteHatch -
+	// eg a tool, some food) lands on top of the heap (see junk()): fish it back out (look inside -
+	// see lookInside()) before the next cycle, or it's gone (crushed - for the session)
 	setPower: function(p) {
 		this.power = p;
 		this.setMode();
@@ -83,6 +85,65 @@ zero.core.Appliance.Compactor = CT.Class({
 			g.visible = i < this.bags;
 			g.position.set(home[0], home[1], home[2]);
 		});
+		this.junk();
+	},
+	// what's been sent down the chute (see ChuteHatch): this chute's hopper (see Compactor.hoppers)
+	hopperItems: function() {
+		const hz = zero.core.Appliance.Compactor.hoppers, ch = this.opts.chute;
+		hz[ch] = hz[ch] || [];
+		return hz[ch];
+	},
+	// ... on the heap: each its own look (see Compactor.look()), on top - anything new, put there,
+	// anything gone (taken, crushed), taken away
+	junk: function() {
+		const items = this.hopperItems(), oz = this.opts, hx = oz.hopper,
+			top = 4 + (this.bags ? this._homes[Math.min(this.bags, this._homes.length) - 1][1] + oz.lump * 0.7 : oz.wall + 3);
+		this._junk = this._junk || new Map();
+		this._junk.forEach((thing, entry) => {
+			if (items.includes(entry)) return;
+			this._junk.delete(entry);
+			this.detach(thing.name);
+		});
+		items.forEach((entry, i) => {
+			const pos = [hx[0] + 12 + (i * 17) % (hx[1] - hx[0] - 24), top + (i % 2) * 2, ((i % 3) - 1) * oz.width / 4];
+			let thing = this._junk.get(entry);
+			if (!thing) {
+				thing = this.attach({
+					name: "junk" + (this._junkCount = (this._junkCount || 0) + 1),
+					position: pos,
+					rotation: [Math.PI / 2, i * 1.3, 0], // (lying there)
+					parts: [zero.core.Appliance.Compactor.look(entry)]
+				});
+				this._junk.set(entry, thing);
+			} else if (thing.group) {
+				thing.group.visible = true;
+				thing.group.position.set(pos[0], pos[1], pos[2]);
+			}
+		});
+	},
+	// a hopper (see junk()) - look inside: anything somebody sent down the chute, to fish out
+	isContainer: function() {
+		return true;
+	},
+	stow: function() {}, // (not an Appliance container's contents - see junk())
+	lookInside: function() {
+		const per = zero.core.current.person, items = this.hopperItems();
+		per.touch(this, () => {
+			if (!items.length)
+				return per.sayone(["just trash bags in there", "nothing but garbage", "nothing worth digging for", "ugh - just trash"]);
+			CT.modal.choice({
+				prompt: "fish something out?",
+				data: items.map(entry => ({ name: entry.name, entry: entry })),
+				cb: sel => {
+					if (!items.includes(sel.entry) || this._phase) // (crushed - or going)
+						return per.sayone(["too late", "it's gone"]);
+					if (!per.carry(zero.core.Appliance.Compactor.carriable(sel.entry))) return; // (no free hand)
+					CT.data.remove(items, sel.entry);
+					this.junk();
+					per.sayone(["gross - but got it", "ew. got it", "that was close"]);
+				}
+			});
+		});
 	},
 	// the next bag's landing spot (y - its lump's middle)
 	landY: function() {
@@ -137,6 +198,15 @@ zero.core.Appliance.Compactor = CT.Class({
 					if (g.position.x > this._throat)
 						g.visible = false;
 				});
+				(this._junk || new Map()).forEach(thing => { // (... and whatever's on it)
+					const g = thing.group;
+					if (!g || !g.visible || g.position.x - 6 > front) return;
+					pushing = true;
+					g.position.x = front + 6;
+					g.position.y = Math.max(6, g.position.y - dts * 40);
+					if (g.position.x > this._throat)
+						g.visible = false;
+				});
 				if (pushing && this._k > this._crunch) { // (crunching)
 					this._crunch = this._k + 0.18;
 					this.sound("squish");
@@ -145,6 +215,8 @@ zero.core.Appliance.Compactor = CT.Class({
 				if (this._k == 1) {
 					this.packed += this.bags;
 					this.bags = 0;
+					this.hopperItems().length = 0; // (crushed - gone)
+					this.junk();
 					this._lumps.forEach(l => l.group.scale.x = 1);
 					this._phase = "back";
 					this.sound("click");
@@ -342,6 +414,7 @@ zero.core.Appliance.Compactor = CT.Class({
 			ribs: 6,
 			lump: 12, // (a bag's radius)
 			bags: 5, // (on the heap, to start)
+			chute: "building", // (its chute - where its hatches send things: see ChuteHatch)
 			brim: 15, // (full: the red light)
 			capacity: 22, // (backed up: no more)
 			wait: [25, 70], // (seconds between bags)
@@ -391,3 +464,45 @@ zero.core.Appliance.Compactor = CT.Class({
 }, zero.core.Appliance.Leaker);
 
 zero.core.Appliance.Compactor.state = {}; // (this session - stateKey() -> { bags, packed, at })
+
+// what's been sent down each chute (see ChuteHatch), this session - chute -> [{ name, variety,
+// item, home }] - in its compactor's hopper (see Compactor.junk()), till it's crushed
+zero.core.Appliance.Compactor.hoppers = {};
+// oz: a carried Item's opts (see Person.carry()) - down chute (eg "building"): into its hopper (and,
+// if its compactor's here, on its heap now)
+zero.core.Appliance.Compactor.chuted = function(chute, oz) {
+	const zca = zero.core.Appliance, hz = zca.Compactor.hoppers, r = zero.core.current.room;
+	chute = chute || "building";
+	hz[chute] = hz[chute] || [];
+	hz[chute].push({ name: oz.name, variety: oz.variety, item: oz.item || { name: oz.name }, home: oz.home });
+	r && r.perKind && r.perKind("compactor", c => c.isReady() && c.opts.chute == chute && c.junk());
+};
+// (a hopper's entry - see chuted()) carried again (Person.carry()), as its kind's carriable() has
+// it - its home still where it came from (so it goes back there, eg as we leave: see Person.putBack())
+zero.core.Appliance.Compactor.carriable = function(entry) {
+	const zc = zero.core;
+	if (entry.variety == "food")
+		return zc.Item.carriable(entry.item, entry.home);
+	if (entry.variety == "tape")
+		return zc.Tape.carriable(entry.item, entry.home);
+	return zc.Tool.carriable(entry.item, entry.home);
+};
+// (a hopper's entry) its look, lying on the heap: food (zero.base.food), a tape, or a tool (its held
+// look - zero.base.items) - else a crumpled something
+zero.core.Appliance.Compactor.look = function(entry) {
+	const zc = zero.core, it = entry.item;
+	let look;
+	if (entry.variety == "food")
+		look = { scale: [0.6, 0.6, 0.6], parts: [zero.base.food.get(it.food || it.name)] };
+	else if (entry.variety == "tape")
+		look = { parts: zc.Tape.parts(it) };
+	else {
+		const tmp = zc.Tool.template(it);
+		look = Object.keys(tmp).length ? Object.assign({}, tmp) : null;
+	}
+	if (!look)
+		look = { sphereGeometry: 4, sphereSegs: 6, material: { color: 0x8a8070 } };
+	["variety", "rest", "name", "kind"].forEach(k => delete look[k]);
+	look.name = "look";
+	return look;
+};

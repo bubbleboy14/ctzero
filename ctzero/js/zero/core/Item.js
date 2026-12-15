@@ -195,6 +195,13 @@ zero.core.Item = CT.Class({
 			grinder = r.getKind("grinder", hp, true);
 		return !!grinder && grinder.grind(this);
 	},
+	// something carried, thrust at a trash chute's hatch in reach (see zero.core.Appliance.ChuteHatch):
+	// down the chute. (true: there was one - nothing else happens)
+	chutes: function() {
+		var r = zero.core.current.room, hatch = r.nearKind("chutehatch",
+			(this.head || this).position(null, true), this.opts.chuteReach || 45);
+		return !!hatch && (hatch.take(this), true);
+	},
 	// (something carried from a shelf - eg a tool: see zero.core.Tool) back on its shelf, if
 	// it's in reach - eg a mop, thrust there with no puddle to mop
 	stow: function() {
@@ -216,6 +223,7 @@ zero.core.Item = CT.Class({
 	},
 	touch: function(targets) {
 		if (this.grinds()) return; // (put to a grinder's wheel - just sparks)
+		if (this.chutes()) return; // (put to a trash chute's hatch - down it goes)
 		this.quest && this.give(targets);
 		this.smasher && this.smash();
 		this.key && this.unlock();
