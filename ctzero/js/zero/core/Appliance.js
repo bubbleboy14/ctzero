@@ -311,7 +311,7 @@ zero.core.Appliance = CT.Class({
 }, zero.core.Thing);
 
 zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "sump", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
-zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub"]; // unpowered built-ins (see Room._fixtures)
+zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));

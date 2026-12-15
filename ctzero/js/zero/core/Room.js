@@ -6,7 +6,7 @@ zero.core.Room = CT.Class({
 	},
 	_tickers: [],
 	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "sump", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"],
-	_fixtures: ["gate", "sink", "toilet", "bathtub", "carpentry", "mirror", "planter", "aquarium"], // unpowered built-ins - environment.fixtures{}
+	_fixtures: ["gate", "sink", "toilet", "bathtub", "drip", "carpentry", "mirror", "planter", "aquarium"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
@@ -788,6 +788,13 @@ zero.core.Room = CT.Class({
 			thing: "Particles",
 			bounder: this
 		});
+		// its own particles (opts.particles: [{ preset (a zero.base.particles kind - eg spores),
+		// position, posVariance (spread them around it), ... }] - eg a moldy basement's spores)
+		(opts.particles || []).forEach((p, i) => opts.parts.push(CT.merge(p, {
+			name: "particles" + i,
+			kind: "particles",
+			thing: "Particles"
+		})));
 		this._structural.forEach(this.buildStruct);
 		["flora", "fauna"].forEach(this.buildNatural);
 		this.buildElectrical();

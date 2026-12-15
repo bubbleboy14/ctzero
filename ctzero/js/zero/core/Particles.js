@@ -43,7 +43,7 @@ zero.core.Particles = CT.Class({
 		}
 		while (number && this.pool.length) {
 			activated = this.pool.shift();
-			activated.setOpacity(0.9);
+			activated.setOpacity(oz.opacity || 0.9); // (opts.opacity: how they start - eg a faint haze)
 			if (oz.grow || oz.pulse) {
 				activated._size = oz.size + oz.sizeVariance * Math.random();
 				activated.scale(activated._size);
@@ -117,20 +117,22 @@ zero.core.Particles = CT.Class({
 		this.dripper && this.undrip();
 	},
 	init: function(opts) {
-		this.opts = opts = CT.merge(opts, core.config.ctzero.env[opts.name], zero.base.particles[opts.name], {
+		// (opts.preset: its zero.base.particles kind - else its name - eg a room's particles: see Room)
+		const pre = opts.preset || opts.name;
+		this.opts = opts = CT.merge(opts, core.config.ctzero.env[pre], zero.base.particles[pre], {
 			count: 50,
 			size: 5,
 			sizeVariance: 5,
 			velocity: [0, 0, 0],
 			variance: [0, 0, 0],
-			ambients: [opts.name]
+			ambients: [pre]
 		}, this.opts);
 		if (opts.pcolor) {
 			if (!opts.pmat)
 				opts.pmat = {};
 			opts.pmat.color = opts.pcolor;
 		}
-		if (opts.drip)
-			this.dripper = setInterval(this.release, 1000 / (opts.count * opts.dissolve || 1), 1);
+		if (opts.drip) // (one at a time - as fast as they fade: all count of them out, at once)
+			this.dripper = setInterval(this.release, 1000 * (opts.opacity || 1) / (opts.count * opts.dissolve || 1), 1);
 	}
 }, zero.core.Thing);

@@ -16,6 +16,7 @@ CT.require("zero.core.Appliance.Hoist");
 CT.require("zero.core.Appliance.Sump");
 CT.require("zero.core.Appliance.Grinder");
 CT.require("zero.core.Appliance.Dehumidifier");
+CT.require("zero.core.Appliance.Drip");
 CT.require("zero.core.Appliance.Washer");
 CT.require("zero.core.Appliance.Dryer");
 CT.require("zero.core.Appliance.Fan");

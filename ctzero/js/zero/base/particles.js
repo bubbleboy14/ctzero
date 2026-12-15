@@ -189,6 +189,46 @@ zero.base.particles = {
 			side: THREE.DoubleSide
 		}
 	},
+	spores: { // mold spores: fine pale motes, drifting - slowly, every which way - catching the light
+		// (eg a damp, moldy basement - spread them out with posVariance: see a room's particles)
+		count: 70,
+		size: 0.35,
+		sizeVariance: 0.5,
+		velocity: [0, 1.2, 0],
+		velVariance: [5, 2.5, 5],
+		dissolve: 0.05, // (~14 seconds each, from their opacity)
+		drip: true,
+		opacity: 0.7,
+		pmat: {
+			opacity: 0,
+			alphaTest: 0.05,
+			shininess: 80,
+			color: 0xd8dcc0,
+			emissive: 0x2a2c20, // (a faint glow - so they show, dim as it is)
+			transparent: true
+		},
+		ambients: []
+	},
+	must: { // a musty haze: big, faint, slow gray-green puffs, low over the floor (see spores)
+		count: 10,
+		size: 50,
+		sizeVariance: 40,
+		velocity: [0, 0.6, 0],
+		velVariance: [2.5, 0.4, 2.5],
+		dissolve: 0.007, // (~20 seconds each, from their opacity)
+		grow: 1, // (spreading out - another 20 or so over their lives)
+		drip: true,
+		opacity: 0.14,
+		pmat: {
+			opacity: 0,
+			alphaTest: 0.01,
+			color: 0x6c7560,
+			transparent: true,
+			depthWrite: false,
+			side: THREE.DoubleSide
+		},
+		ambients: []
+	},
 	stink: { // a low, lingering, sickly green-brown haze (eg over a trash pile - see Clutter)
 		count: 8,
 		size: 14,
