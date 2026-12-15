@@ -5,16 +5,16 @@ zero.core.Room = CT.Class({
 		objects: 0
 	},
 	_tickers: [],
-	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"],
+	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "sump", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"],
 	_fixtures: ["gate", "sink", "toilet", "bathtub", "carpentry", "mirror", "planter", "aquarium"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
-	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "boiler", "generator", "hoist", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "carpentry", "planter", "aquarium"],
+	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "boiler", "generator", "hoist", "sump", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "carpentry", "planter", "aquarium"],
 	_wallers: ["ramp", "elevator"],
 	_wallerers: ["wall", "gate"],
-	_controllable: ["elevator", "waterheater", "boiler", "generator", "hoist", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub"],
-	_togglable: ["waterheater", "boiler", "generator", "hoist", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub"],
+	_controllable: ["elevator", "waterheater", "boiler", "generator", "hoist", "sump", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub"],
+	_togglable: ["waterheater", "boiler", "generator", "hoist", "sump", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub"],
 	_usable: ["computer", "vcr"],
 	_openable: ["gate", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet"],
 	_interactives: {
