@@ -6,7 +6,8 @@ zero.core.Appliance.Grinder = CT.Class({
 	// in a guard (open at the front), with a tool rest under it and an eye shield over it. its
 	// button (on the base) switches it on and off (powered): the wheels spin up (ramp), and hum -
 	// and a metal tool's head (a wrench, a screwdriver, a hammer, a key - see Item.grinds()), put to
-	// a spinning wheel, throws a spray of sparks (see grind()). off (or no power), they spin down
+	// a spinning wheel, throws a spray of sparks (see grind()) - and a dull one (see Item.isDull() -
+	// eg a worn screwdriver) comes away sharp. off (or no power), they spin down
 	setPower: function(p) {
 		this.power = p;
 		this.setMode();
@@ -34,6 +35,10 @@ zero.core.Appliance.Grinder = CT.Class({
 		this._wheel = hp.x < 0 ? 0 : 1;
 		this._grinding = this.opts.grindTime;
 		this.sound("zap");
+		item.isDull && item.isDull() && setTimeout(() => { // (a dull tool: sharp again - see Item.sharpen())
+			item.sharpen() && per && per.sayone(["that's better - nice and sharp", "sharp again",
+				"that should bite now", "good as new"]);
+		}, this.opts.grindTime * 1000);
 		return true;
 	},
 	setMode: function() {

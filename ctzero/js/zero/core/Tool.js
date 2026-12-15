@@ -7,7 +7,8 @@
 // holding it (Person.carry() - an Item, its look and use from zero.base.items); it goes back to its
 // shelf when you're done with it (use it at the shelf, with nothing for it to do - see Item.stow() -
 // or leave the zone: see Person.putBack()).
-// opts: tool (its zero.base.items key - else its name)
+// opts: tool (its zero.base.items key - else its name), dull (it's worn - it won't work till it's
+// sharpened: see zero.core.Item.isDull(), Appliance.Grinder)
 zero.core.Tool = CT.Class({
 	CLASSNAME: "zero.core.Tool",
 	preassemble: function() {
@@ -24,6 +25,8 @@ zero.core.Tool = CT.Class({
 		this.opts = opts = CT.merge(opts, {
 			kind: "tool"
 		}, this.opts);
+		// (dull - eg a worn screwdriver: it looks it - see zero.core.Item.isDull())
+		this.onReady(() => zero.core.Item.isDull(opts) && zero.core.Item.dullLook(this.shape.head, true));
 	}
 }, zero.core.Thing);
 

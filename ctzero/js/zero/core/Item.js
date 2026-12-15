@@ -138,7 +138,10 @@ zero.core.Item = CT.Class({
 	screw: function() {
 		var per = this.person, app = this.struck("fixShort");
 		if (!app) return this.stow();
-		if (app.fixShort())
+		if (app.shorting && this.isDull()) // (it won't bite - sharpen it: see Appliance.Grinder.grind())
+			per.sayone(["it just slips - the tip's too dull", "it won't bite - it's worn smooth",
+				"this thing's too dull to turn anything"]);
+		else if (app.fixShort())
 			per.sayone(["there - good as new", "that's better", "fixed it", "no more sparks"]);
 		else if (app.shorting) // (the trouble's elsewhere - see Appliance.short(): fritzes)
 			per.sayone(["the problem's not here", "nothing wrong with this part", "it must be the machine"]);
@@ -172,6 +175,17 @@ zero.core.Item = CT.Class({
 		this.log(this.name + ": head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
 			hit ? "- in " + hit.name : "- nothing to fix");
 		return hit;
+	},
+	// dull (opts.item.dull - its shelf item's: see Item.isDull()) - eg a screwdriver whose tip's
+	// worn smooth: it won't do its job (see screw()) till it's sharpened (see Appliance.Grinder)
+	isDull: function() {
+		return zero.core.Item.isDull(this.opts.item);
+	},
+	sharpen: function() {
+		if (!this.isDull()) return false;
+		zero.core.Item.sharpened[zero.core.Item.dullKey(this.opts.item)] = true;
+		zero.core.Item.dullLook(this.head, false);
+		return true;
 	},
 	// a metal tool (a wrench, a screwdriver, a hammer, a key), thrust: its head at a bench grinder
 	// (see zero.core.Appliance.Grinder) - sparks, if it's spinning. (true: it was - nothing else happens)
@@ -236,8 +250,32 @@ zero.core.Item = CT.Class({
 		for (var v of this.varieties)
 			this[v] = opts.variety == v;
 		opts.wicker && this.onReady(this.setWicker);
+		this.onReady(() => this.isDull() && zero.core.Item.dullLook(this.head, true));
 	}
 }, zero.core.Thing);
+
+// dull tools (a shelf item's opts.dull - true, or a key of its own): sharpened this session (see
+// Item.sharpen()) - dullKey() -> true
+zero.core.Item.sharpened = {};
+zero.core.Item.dullKey = function(io) { // (io: its shelf item's opts - default key: room:tool)
+	var r = zero.core.current.room;
+	return typeof io.dull == "string" ? io.dull : ((r && r.name) + ":" + (io.tool || io.name));
+};
+zero.core.Item.isDull = function(io) {
+	return !!(io && io.dull) && !zero.core.Item.sharpened[zero.core.Item.dullKey(io)];
+};
+// a tool's working end (part - eg a screwdriver's head), dull (worn, dark, no shine) - or sharp
+// again (as it was)
+zero.core.Item.dullLook = function(part, dull) {
+	var m = part && part.material;
+	if (!m) return;
+	part._sharp = part._sharp || { color: m.color.getHex(), shininess: m.shininess,
+		specular: m.specular && m.specular.getHex() };
+	var look = dull ? { color: 0x7a6e62, shininess: 6, specular: 0x111111 } : part._sharp;
+	m.color.setHex(look.color);
+	m.shininess = look.shininess;
+	m.specular && look.specular !== undefined && m.specular.setHex(look.specular);
+};
 
 // the opts to carry (Person.carry()) something from somewhere (home - eg food from an
 // appliance: item, one of its contents - see Appliance.lookInside()) as an Item - its shape
