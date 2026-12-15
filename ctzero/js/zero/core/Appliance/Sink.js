@@ -34,12 +34,16 @@ zero.core.Appliance.Sink = CT.Class({
 					cylinderGeometry: [r * 0.3, r * 0.45, bot, 24],
 					position: [0, bot / 2, bz - 6]
 				}, shad));
-				pz.push(CT.merge(d.basin, {
+				// (open-ended: seen from inside too - DoubleSide, over its look's material (eg a stained
+				// one): CT.merge() is shallow, and earlier args win - so this goes first, or d.basin's
+				// material would replace it outright)
+				pz.push(CT.merge({
+					material: CT.merge({ side: THREE.DoubleSide }, d.basin && d.basin.material)
+				}, d.basin, {
 					name: "basin",
 					cylinderGeometry: [r, br, d.basinDepth, 32, 1, true],
 					position: [0, bot + d.basinDepth / 2, bz],
-					scale: [1, 1, ez],
-					material: { side: THREE.DoubleSide }
+					scale: [1, 1, ez]
 				}, shad));
 				pz.push(CT.merge(d.basin, {
 					name: "basinbottom",

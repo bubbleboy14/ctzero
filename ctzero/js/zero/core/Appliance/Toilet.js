@@ -73,12 +73,16 @@ zero.core.Appliance.Toilet = CT.Class({
 			position: [0, bbot / 2, bz],
 			scale: [1, 1, ez]
 		}, shad));
-		pz.push(CT.merge(oz.bowl, {
+		// (open-ended: seen from inside too - DoubleSide, over its look's material (eg a stained one):
+		// CT.merge() is shallow, and earlier args win - so this goes first, or oz.bowl's material would
+		// replace it outright)
+		pz.push(CT.merge({
+			material: CT.merge({ side: THREE.DoubleSide }, oz.bowl && oz.bowl.material)
+		}, oz.bowl, {
 			name: "bowl",
 			cylinderGeometry: [br, br * 0.62, bh, 24, 1, true],
 			position: [0, bbot + bh / 2, bz],
-			scale: [1, 1, ez],
-			material: { side: THREE.DoubleSide }
+			scale: [1, 1, ez]
 		}, shad));
 		pz.push(CT.merge(oz.bowl, { // inside bottom of the bowl, under the water
 			name: "bowlbottom",
