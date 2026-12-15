@@ -468,11 +468,13 @@ zero.core.util = {
 		return tx;
 	},
 	// scuffs (opts.scuff - true, an amount (0-1), a kind (see scuffKinds), or { kind, amount,
-	// size, texture }): a grime/wear
+	// size, texture, under }): a grime/wear
 	// map multiplied over a material's color (and texture), mapped by world position - so
 	// it's the same scale on everything (walls, floors, furniture), whatever its uvs or
 	// texture repeat, each face taking the plane it mostly faces (xz for floors, etc).
-	// size: world units per tile of the map. (patches the material's shader - onBeforeCompile)
+	// size: world units per tile of the map. under: [y, fade, least] - full strength below world
+	// height y, thinning out over fade units above it, to least (its fraction - eg mold, worst
+	// low down, by the damp: see moldy). (patches the material's shader - onBeforeCompile)
 	_scuffs: {},
 	scuffDefaults: {
 		amount: 1,
@@ -487,6 +489,11 @@ zero.core.util = {
 		dirty: { // blotchy stains and ground-in grime (eg a rug that's seen some spills)
 			size: 140,
 			texture: "/maps/one/dirt.png"
+		},
+		moldy: { // black mold colonies and water stains, over light scuffs (worn's) - eg a damp
+			// basement. (under - see above - for it worst low down)
+			size: 220,
+			texture: "/maps/one/mold.png"
 		}
 	},
 	scuffMap: function(path) {
@@ -510,7 +517,8 @@ zero.core.util = {
 		uz = {
 			scuffMap: { value: zcu.scuffMap(sopts.texture) },
 			scuffSize: { value: sopts.size },
-			scuffAmount: { value: sopts.amount }
+			scuffAmount: { value: sopts.amount },
+			scuffUnder: { value: new THREE.Vector3(...(sopts.under || [0, 0, 1])) } // (fade 0: everywhere)
 		};
 		if (!mat || mat.isShaderMaterial) return; // (eg a Mirror's)
 		mat.onBeforeCompile = zcu._scuffer(uz);
@@ -529,6 +537,7 @@ zero.core.util = {
 				"uniform sampler2D scuffMap;",
 				"uniform float scuffSize;",
 				"uniform float scuffAmount;",
+				"uniform vec3 scuffUnder;",
 				"varying vec3 vScuffPos;",
 				"varying vec3 vScuffNorm;"
 			].join("\n") + "\n" + shader.fragmentShader.replace("#include <map_fragment>", [
@@ -536,7 +545,9 @@ zero.core.util = {
 				"vec3 scuffN = abs(normalize(vScuffNorm));",
 				"vec2 scuffUv = (scuffN.x > scuffN.y && scuffN.x > scuffN.z) ? vScuffPos.zy",
 				"	: ((scuffN.y > scuffN.z) ? vScuffPos.xz : vScuffPos.xy);",
-				"diffuseColor.rgb *= mix(vec3(1.0), texture2D(scuffMap, scuffUv / scuffSize).rgb, scuffAmount);"
+				"float scuffK = scuffUnder.y > 0.0 ? mix(scuffUnder.z, 1.0,",
+				"	clamp((scuffUnder.x + scuffUnder.y - vScuffPos.y) / scuffUnder.y, 0.0, 1.0)) : 1.0;",
+				"diffuseColor.rgb *= mix(vec3(1.0), texture2D(scuffMap, scuffUv / scuffSize).rgb, scuffAmount * scuffK);"
 			].join("\n"));
 		};
 	},
