@@ -173,6 +173,14 @@ zero.core.Item = CT.Class({
 			hit ? "- in " + hit.name : "- nothing to fix");
 		return hit;
 	},
+	// a metal tool (a wrench, a screwdriver, a hammer, a key), thrust: its head at a bench grinder
+	// (see zero.core.Appliance.Grinder) - sparks, if it's spinning. (true: it was - nothing else happens)
+	grinds: function() {
+		if (!(this.wrencher || this.driver || this.hammerer || this.key)) return false;
+		var r = zero.core.current.room, hp = (this.head || this).position(null, true),
+			grinder = r.getKind("grinder", hp, true);
+		return !!grinder && grinder.grind(this);
+	},
 	// (something carried from a shelf - eg a tool: see zero.core.Tool) back on its shelf, if
 	// it's in reach - eg a mop, thrust there with no puddle to mop
 	stow: function() {
@@ -193,6 +201,7 @@ zero.core.Item = CT.Class({
 				return side;
 	},
 	touch: function(targets) {
+		if (this.grinds()) return; // (put to a grinder's wheel - just sparks)
 		this.quest && this.give(targets);
 		this.smasher && this.smash();
 		this.key && this.unlock();
