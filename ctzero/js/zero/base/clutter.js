@@ -26,6 +26,23 @@ zero.base.clutter = {
 		mass: 2,
 		friction: 0.6
 	},
+	bricks: { // loose bricks (eg knocked out of a wall): brick-shaped (see Clutter.getDims()) - ~20cm
+		// long at the counters' scale - some broken in half. red-brown, a few mortar-crusted, dirty
+		looks: [0x9c4a32, 0x8a3f2b, 0xa85a3e, 0x7f3a28, 0xa8826e].map(c => ({
+			texture: W,
+			material: { color: c, shininess: 5 }
+		})),
+		scuff: "dirty",
+		geotype: "box",
+		size: 18,
+		shape: [1, 0.32, 0.48],
+		halves: 0.25,
+		rows: 3,
+		cols: 3,
+		layers: 4,
+		mass: 1.5,
+		friction: 0.8
+	},
 	rubble: { // broken rock and concrete - lots of little, random chunks: low-poly and flat shaded,
 		// faceted like chipped stone (like a boulder - just how they're drawn: the physics' sphere
 		// and cone shapes come from their radius, not their faces - see zero.core.ammo.shape())

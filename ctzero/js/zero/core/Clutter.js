@@ -259,9 +259,15 @@ zero.core.Clutter = CT.Class({
 	getGeo: function() {
 		return this.geos[this.opts.geotype] || CT.data.choice(Object.values(this.geos));
 	},
+	// a piece's size: size on a side (a cube) - or random (ransize), or (shape: [x, y, z] - fractions
+	// of size) shaped, eg a brick's - some broken in half (halves: the odds)
 	getDims: function() {
 		const oz = this.opts, s = oz.size, s4 = s / 4,
 			r = () => s4 + CT.data.random(s);
+		if (oz.shape) {
+			const sh = oz.shape, k = (oz.halves && Math.random() < oz.halves) ? 0.5 : 1;
+			return { x: s * sh[0] * k, y: s * sh[1], z: s * sh[2] };
+		}
 		return oz.ransize && {
 			x: r(), y: r(), z: r()
 		} || {
