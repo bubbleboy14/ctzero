@@ -36,6 +36,12 @@ zero.core.Appliance = CT.Class({
 	},
 	// (its room's name and its own - for what lasts the session) - or opts.stateKey: shared (eg
 	// an elevator and its machine, in different zones: one's shorting, so's the other)
+	// water (a plumbed one - see Appliance.plumbed): is its main (opts.main - default "building")
+	// open? (see Appliance.WaterMain). onWater(): its main's just been opened or shut
+	watered: function() {
+		return zero.core.Appliance.watered(this.opts.main);
+	},
+	onWater: function(open) {},
 	stateKey: function() {
 		const r = zero.core.current.room;
 		if (this.opts.stateKey) return this.opts.stateKey;
@@ -311,13 +317,27 @@ zero.core.Appliance = CT.Class({
 }, zero.core.Thing);
 
 zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "sump", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
-zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip"]; // unpowered built-ins (see Room._fixtures)
+zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
 };
 zero.core.Appliance.shorts = {}; // shorting this session (see short()) - stateKey() -> true/false (fixed)
 zero.core.Appliance.containers = ["fridge", "microwave", "oven", "toaster"]; // (things go in them - see stow())
+// water: a second network (like the circuits - see Appliance.circuitry): mains (see WaterMain),
+// shut for the session (main name -> true) - and what's on them (plumbed: they've got water only
+// while theirs is open - see Appliance.watered()), in any zone
+zero.core.Appliance.mains = {};
+zero.core.Appliance.plumbed = ["sink", "bathtub", "toilet", "washer", "waterheater", "drip"];
+zero.core.Appliance.watered = function(main) {
+	return !zero.core.Appliance.mains[main || "building"];
+};
+// (main: open or shut) and everything on it, here, told (see Appliance.onWater())
+zero.core.Appliance.setMain = function(main, open) {
+	const zca = zero.core.Appliance, r = zero.core.current.room;
+	zca.mains[main] = !open;
+	r && r.perKinds(zca.plumbed, app => (app.opts.main || "building") == main && app.isReady() && app.onWater(open));
+};
 zero.core.Appliance.templates = {}; // filled in by one
 
 zero.core.Appliance.tmpopts = function(app) {

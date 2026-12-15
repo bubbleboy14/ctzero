@@ -1,10 +1,12 @@
 zero.core.Appliance.Leaker = CT.Class({
 	CLASSNAME: "zero.core.Appliance.Leaker",
 	drip: function() {
-		const droz = this.opts.drip;
+		const droz = this.opts.drip, dry = zero.core.Appliance.plumbed.includes(this.opts.kind) && !this.watered();
 		if (this.removed) return;
-		this.sound("drip");
-		this.puddle.drip(droz.size);
+		if (!dry) { // (a plumbing leak, its water main shut: no drips - see Appliance.WaterMain)
+			this.sound("drip");
+			this.puddle.drip(droz.size);
+		}
 		this.dripper = setTimeout(this.drip,
 			droz.rate + CT.data.random(droz.rate, true));
 	},

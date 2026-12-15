@@ -34,9 +34,13 @@ zero.core.Appliance.Washer = CT.Class({
 		this.sound("swing");
 		this.lid.backslide(this.lidTarget, this.simpleBound, cb);
 	},
-	setMode: function() {
-		this.diode.setColor(this.power ? (this._on ? 0x00ff00 : 0xff0000) : 0x000000);
-		this.ambience(this.power && this._on ? "washer" : null);
+	setMode: function() { // (on, but its water main's shut: amber - it won't fill, so it won't run)
+		const wet = this.watered();
+		this.diode.setColor(this.power ? (this._on ? (wet ? 0x00ff00 : 0xffaa00) : 0xff0000) : 0x000000);
+		this.ambience(this.power && this._on && wet ? "washer" : null);
+	},
+	onWater: function() {
+		this.setMode();
 	},
 	preassemble: function() {
 		const oz = this.opts, pz = oz.parts, roz = zero.core.current.room.opts;

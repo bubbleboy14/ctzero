@@ -8,6 +8,8 @@ zero.core.Appliance.Drip = CT.Class({
 	// every drip.rate (to twice that) ms. (out of reach: no fixing it with a wrench)
 	drip: function() { // (a new bead - see tick())
 		if (this.removed) return;
+		if (!this.watered()) // (it's the plumbing overhead - its main's shut: dry, for now)
+			return this.dripper = setTimeout(this.drip, this.opts.drip.rate);
 		this._phase = "swell";
 		this._t = 0;
 	},

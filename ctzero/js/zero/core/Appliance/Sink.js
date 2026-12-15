@@ -171,9 +171,17 @@ zero.core.Appliance.Sink = CT.Class({
 	},
 	toggle: function() {
 		this._on = !this._on;
-		this.stream.material.opacity = this._on ? 0.6 : 0;
-		this.ambience(this._on ? "faucet" : null);
+		this.setFlow();
+		this._on && !this._flow && this.sound("click"); // (the main's shut: a dry clunk - nothing comes out)
 		return this._on;
+	},
+	setFlow: function() { // (on - and its water main's open: see Appliance.watered())
+		this._flow = this._on && this.watered();
+		this.stream.material.opacity = this._flow ? 0.6 : 0;
+		this.ambience(this._flow ? "faucet" : null);
+	},
+	onWater: function() {
+		this.setFlow();
 	},
 	// water level eases toward full (running) or empty (off) at fillTime / drainTime
 	// (seconds for a full rise), per tick rather than via slides() - so toggling mid-fill or
@@ -181,14 +189,14 @@ zero.core.Appliance.Sink = CT.Class({
 	// fading out over the last fifth of its depth
 	tick: function(dts) {
 		if (!this.pool || !this.isReady()) return;
-		const rise = this._poolRise, target = this._on ? rise : 0;
+		const rise = this._poolRise, target = this._flow ? rise : 0;
 		if (this._level == target) return;
-		if (this._on)
+		if (this._flow)
 			this._level = Math.min(target, this._level + dts * rise / this._fillTime);
 		else
 			this._level = Math.max(0, this._level - dts * rise / this._drainTime);
 		this.pool.adjust("position", "y", this._poolY + this._level);
-		this.pool.material.opacity = 0.7 * (this._on ? 1 : Math.min(1, this._level / (rise * 0.2)));
+		this.pool.material.opacity = 0.7 * (this._flow ? 1 : Math.min(1, this._level / (rise * 0.2)));
 	},
 	onremove: function() { // overrides Leaker's - so also do its cleanup (drip timer, ambience)
 		this.unregTicker();

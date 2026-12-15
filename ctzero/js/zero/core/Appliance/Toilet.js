@@ -20,6 +20,17 @@ zero.core.Appliance.Toilet = CT.Class({
 	flush: function() {
 		if (this._flushing) return;
 		const oz = this.opts, water = this.water, dip = 1500, hold = 1500;
+		if (!this.watered()) { // (its water main's shut: one last flush - the tank's - and no refill)
+			if (this._dry) return this.sound("click");
+			this._dry = this._flushing = true;
+			this.sound("flush");
+			this.setSwirl(0.6);
+			water.slides({ position: { y: oz.waterLevel - 9 } }, () => {
+				this._flushing = false;
+				this.setSwirl(0);
+			}, dip * 2);
+			return;
+		}
 		this._flushing = true;
 		this.sound("flush");
 		this.setSwirl(0.6);
@@ -30,6 +41,12 @@ zero.core.Appliance.Toilet = CT.Class({
 			this._flushing = false;
 			this.setSwirl(0);
 		}, dip * 2 + hold);
+	},
+	onWater: function(open) { // (its main back on: the tank (and the bowl) fill back up)
+		if (!open || !this._dry) return;
+		this._dry = false;
+		this.sound("faucet");
+		this.water.slides({ position: { y: this.opts.waterLevel } }, null, 4000);
 	},
 	setSwirl: function(opacity) {
 		const w = this.water;
