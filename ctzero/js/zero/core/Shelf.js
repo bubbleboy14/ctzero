@@ -390,7 +390,10 @@ zero.core.Shelf = CT.Class({
 					? oz.thickness / 2 + (rest.lift || 2) : 8);
 			item.position = [x, y, 0]; // (a tool's lying as its rest.rotation has it - see zero.core.Tool)
 		}
-		this.attach(item);
+		// an ornament (eg a trophy - just for looking at): its look, zero.base.items[its ornament - else
+		// its name] (a copy - the item itself stays as given: see removeItem(), take())
+		const look = item.kind == "ornament" && zero.base.items[item.ornament || item.name];
+		this.attach(look ? CT.merge(item, look) : item);
 	},
 	// a long tool (a mop - see zero.core.Tool) against its front, toward its right end (the next
 	// one beside it): its foot on the floor, out (rest.out - 16) from the front, tipped back till

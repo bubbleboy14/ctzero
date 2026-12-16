@@ -390,3 +390,44 @@ zero.base.items = {
 		}]
 	}
 };
+// trophies (ornaments - eg on a trophy case's shelves, just for looking at: see zero.core.Shelf's
+// placeItem() - an item's ornament, its key here): "<metal> <kind>" - gold, silver, bronze - cup (a
+// loving cup, handles and all, on a walnut plinth), figure (a little figure on a column, arms up),
+// plaque (a walnut plaque, a plate on it - leaning back a little, against whatever's behind it).
+// standing on y 0 (their bottoms)
+(function() {
+	const MARBLE = { color: 0x1d1d1f, specular: 0x666666, shininess: 90 },
+		WALNUT = { color: 0x5a3622, shininess: 60, specular: 0x333333 },
+		metals = {
+			gold: { color: 0xd4af37, specular: 0xfff0b0, shininess: 100 },
+			silver: { color: 0xc8ccd0, specular: 0xffffff, shininess: 100 },
+			bronze: { color: 0xa8692e, specular: 0xffcc99, shininess: 70 }
+		}, kinds = { // (part names: never a method's, or "body"/"head" - see Thing.attach())
+			cup: m => [
+				{ name: "base", boxGeometry: [8, 3, 8], position: [0, 1.5, 0], material: MARBLE },
+				{ name: "plinth", boxGeometry: [6, 3, 6], position: [0, 4.5, 0], material: WALNUT },
+				{ name: "foot", cylinderGeometry: [1.2, 2.2, 1.5, 16], position: [0, 6.75, 0], material: m },
+				{ name: "stem", cylinderGeometry: [0.7, 0.9, 3, 10], position: [0, 9, 0], material: m },
+				{ name: "cup", cylinderGeometry: [4.2, 1.4, 8, 20, 1, true], position: [0, 14.5, 0],
+					material: CT.merge({ side: THREE.DoubleSide }, m) },
+				{ name: "lip", torusGeometry: [4.2, 0.3, 6, 24], rotation: [P2, 0, 0], position: [0, 18.5, 0], material: m },
+				{ name: "handle0", torusGeometry: [2, 0.35, 6, 16], position: [-4.2, 14.5, 0], material: m },
+				{ name: "handle1", torusGeometry: [2, 0.35, 6, 16], position: [4.2, 14.5, 0], material: m }
+			],
+			figure: m => [
+				{ name: "base", boxGeometry: [7, 2.5, 7], position: [0, 1.25, 0], material: MARBLE },
+				{ name: "column", boxGeometry: [4, 10, 4], position: [0, 7.5, 0], material: m },
+				{ name: "figure", cylinderGeometry: [0.9, 1.3, 5, 10], position: [0, 15, 0], material: m },
+				{ name: "noggin", sphereGeometry: 1.1, position: [0, 18.4, 0], material: m },
+				{ name: "arm0", cylinderGeometry: [0.3, 0.3, 4, 6], rotation: [0, 0, 0.5], position: [-1.6, 18.6, 0], material: m },
+				{ name: "arm1", cylinderGeometry: [0.3, 0.3, 4, 6], rotation: [0, 0, -0.5], position: [1.6, 18.6, 0], material: m }
+			],
+			plaque: m => [
+				{ name: "board", boxGeometry: [12, 15, 1.5], rotation: [-0.15, 0, 0], position: [0, 7.5, -1], material: WALNUT },
+				{ name: "plate", boxGeometry: [9, 10, 0.3], rotation: [-0.15, 0, 0], position: [0, 7.6, -0.1], material: m }
+			]
+		};
+	for (const metal in metals)
+		for (const kind in kinds)
+			zero.base.items[metal + " " + kind] = { parts: kinds[kind](metals[metal]) };
+})();
