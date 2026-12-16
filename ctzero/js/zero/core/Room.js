@@ -750,9 +750,9 @@ zero.core.Room = CT.Class({
 				kind: "shell",
 				receiveShadow: opts.shadows,
 				geometry: d2g(os.dimensions),
-				material: {
+				material: CT.merge({ // (shell.material: its own - eg a color, tinting its texture)
 					side: THREE.BackSide
-				}
+				}, os.material)
 			}, os);
 			if (opts.texture && !oso.texture)
 				oso.texture = opts.texture;

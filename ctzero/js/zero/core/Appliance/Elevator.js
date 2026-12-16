@@ -94,12 +94,52 @@ zero.core.Appliance.Elevator = CT.Class({
 			boxGeometry: [oz.thickness, h, oz.depth]
 		});
 	},
+	// handrails (opts.rails: { material, height (over the floor - 85), radius (1.2), standoff (4) }):
+	// round bars along the back and side walls, on posts
+	initRails: function(w2, h2, d2) {
+		const oz = this.opts, r = oz.rails, mat = r.material, rad = r.radius || 1.2,
+			so = (r.standoff || 4) + oz.thickness / 2, y = -h2 + (r.height || 85), P2 = Math.PI / 2,
+			bw = oz.width - so * 2 - 10, sd = oz.depth - so * 2 - 20, pz = oz.parts;
+		pz.push({ // the back's
+			name: "railback",
+			cylinderGeometry: [rad, rad, bw, 12],
+			rotation: [0, 0, P2],
+			position: [0, y, so - d2],
+			material: mat
+		});
+		[-1, 1].forEach(function(s) { // the sides' (from near the back corner, z -d2 + so + 5, to
+			// the front, short of the gate - centered at z -5)
+			const side = s < 0 ? "l" : "r", xs = s * (w2 - so / 2), post = function(n, pos, rot) {
+				pz.push({ // a post, back to the wall
+					name: "railpost" + side + n,
+					cylinderGeometry: [rad * 0.6, rad * 0.6, so, 8],
+					rotation: rot,
+					position: pos,
+					material: mat
+				});
+			};
+			pz.push({
+				name: "rail" + (s < 0 ? "left" : "right"),
+				cylinderGeometry: [rad, rad, sd, 12],
+				rotation: [P2, 0, 0],
+				position: [s * (w2 - so), y, -5],
+				material: mat
+			});
+			post(0, [s * bw / 2, y, so / 2 - d2], [P2, 0, 0]); // (the back rail's end)
+			post(1, [xs, y, -5 - sd / 2 + 4], [0, 0, P2]); // (the side rail's ends)
+			post(2, [xs, y, -5 + sd / 2 - 4], [0, 0, P2]);
+		});
+	},
 	preassemble: function() {
+		// looks: walltex (a texture - and wallLook: material opts) for the car's walls - and the
+		// floor's and ceiling's, unless floorLook / ceilingLook ({ texture, material, repeat }) say
+		// otherwise (eg a fancy one's - see templates.one.appliance.elevator.gilded)
 		const oz = this.opts, zc = zero.core, roz = zc.current.room.opts, wopts = {
 			texture: oz.walltex,
 			castShadow: roz.shadows,
 			receiveShadow: roz.shadows,
 		}, appy = zc.Appliance, w2 = oz.width / 2, h2 = oz.height / 2, d2 = oz.depth / 2;
+		oz.wallLook && (wopts.material = oz.wallLook);
 		if (oz.walls) {
 			oz.parts = oz.parts.concat([{
 				kind: "wall",
@@ -118,12 +158,13 @@ zero.core.Appliance.Elevator = CT.Class({
 				boxGeometry: [oz.thickness, oz.height, oz.depth]
 			}].map(o => CT.merge(o, wopts)));
 		}
-		oz.parts.push(CT.merge(wopts, {
+		oz.parts.push(CT.merge(oz.floorLook, wopts, {
 			name: "floor",
 			position: [0, -h2, 0],
 			boxGeometry: [oz.width, oz.thickness, oz.depth]
 		}));
-		oz.ceiling && oz.parts.push(CT.merge(wopts, {
+		oz.rails && this.initRails(w2, h2, d2);
+		oz.ceiling && oz.parts.push(CT.merge(oz.ceilingLook, wopts, {
 			name: "ceiling",
 			position: [0, h2, 0],
 			boxGeometry: [oz.width, oz.thickness, oz.depth]

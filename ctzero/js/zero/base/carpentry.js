@@ -282,6 +282,30 @@ zero.base.carpentry = {
 			full: true
 		}
 	},
+	trophycase: { // a tall glass-front display cabinet: five shelves behind a pair of glazed
+		// doors (see zero.core.Shelf.glaze()), on short feet, a crown on top - 100 wide, 40 deep,
+		// ~212 tall (the shelves' tops at 9, 49, 89, 129, 169 over its feet's bottoms)
+		sittable: false,
+		width: 100,
+		depth: 40,
+		levels: 5,
+		spacing: 40,
+		thickness: 2,
+		sides: "tall",
+		back: true,
+		doors: 2,
+		glazed: true,
+		top: {
+			thickness: 4,
+			overhang: 2,
+			sideOverhang: 2
+		},
+		legs: {
+			length: 8,
+			width: 5,
+			full: false
+		}
+	},
 	bookshelf: {
 		sittable: false,
 		width: 120,

@@ -73,6 +73,9 @@ zero.core.Appliance.Gate = CT.Class({
 		return !this._inUse && zero.core.Appliance.prototype.overlaps.call(this, pos, radii, checkY);
 	},
 	open: function(cb) {
+		if (this.concealed()) // (behind something - see Thing.concealed(): you can't get at it)
+			return zero.core.current.person && zero.core.current.person.sayone(["something's in the way",
+				"i can't get at it", "there's something in front of it"]);
 		if (this.blocked()) { // (eg chained shut - see Thing.blockade(), zero.core.Chain)
 			this.block.rattle && this.block.rattle();
 			const per = zero.core.current.person;

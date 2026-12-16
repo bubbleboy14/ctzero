@@ -263,6 +263,14 @@ zero.core.Thing = CT.Class({
 	blocked: function() {
 		return !!(this.block && this.block.blocking && this.block.blocking());
 	},
+	// concealed (opts.concealed: a key - eg a world door behind a trophy case): something in its
+	// room (a carpentry piece - opts.conceals: the same key) stands in front of it, till it's slid
+	// aside (see Shelf.shove()) - for the session. till then, it's not there: you can't go through
+	// (a portal - see vu.portal.check()) or open it (a gate - see Gate.open())
+	concealed: function() {
+		const c = this.opts.concealed;
+		return !!c && !zero.core.Thing.revealed(c);
+	},
 	overlaps: function(pos, radii, checkY) {
 		if (!this.isReady()) return;
 		var bz = this.getBounds(), check = this._.checkOver;
@@ -1285,6 +1293,18 @@ zero.core.Thing = CT.Class({
 });
 zero.core.Thing._things = {};
 zero.core.Thing.blockers = { boards: "Boards", chain: "Chain" }; // (opts.block varieties - see blockade())
+// concealers moved aside this session (see Thing.concealed(), Shelf.shove()): room:key -> true
+zero.core.Thing._revealed = {};
+zero.core.Thing.revealKey = function(key) {
+	const r = zero.core.current.room;
+	return (r ? r.name : "") + ":" + key;
+};
+zero.core.Thing.revealed = function(key, reveal) {
+	const zct = zero.core.Thing, k = zct.revealKey(key);
+	if (reveal)
+		zct._revealed[k] = true;
+	return !!zct._revealed[k];
+};
 zero.core.Thing.get = function(key) {
 	return zero.core.Thing._things[key];
 };

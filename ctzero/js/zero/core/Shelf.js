@@ -89,8 +89,11 @@ zero.core.Shelf = CT.Class({
 					position: [hx, y, z],
 					parts: []
 				};
-			this.initPart("panel" + i, "side", [dw - 1, height - 1, dt],
-				[swing * dw / 2, 0, 0], pivot.parts);
+			if (oz.glazed) // (eg a trophy case's) glass, in a frame - see glaze()
+				this.glaze(i, dw - 1, height - 1, dt, swing * dw / 2, pivot.parts);
+			else
+				this.initPart("panel" + i, "side", [dw - 1, height - 1, dt],
+					[swing * dw / 2, 0, 0], pivot.parts);
 			pivot.parts.push({
 				name: "handle" + i,
 				kind: "attachment",
@@ -101,6 +104,25 @@ zero.core.Shelf = CT.Class({
 			oz.parts.push(pivot);
 			this.doors.push(name);
 		}
+	},
+	// a glazed door (opts.glazed: true, or the glass's material opts): a pane of glass (its own
+	// material - clear, a little sheen) in a frame (rails and stiles - the piece's material)
+	glaze: function(i, w, h, t, x, parts) {
+		const oz = this.opts, fw = Math.min(5, w / 6), glass = this.initPart("glass" + i, "side",
+			[w - fw * 2, h - fw * 2, t * 0.3], [x, 0, 0], parts);
+		delete glass.matinstance;
+		glass.noAlphaTest = true;
+		glass.material = CT.merge(oz.glazed === true ? {} : oz.glazed, {
+			color: 0xe4f2f4,
+			specular: 0xffffff,
+			shininess: 150,
+			transparent: true,
+			opacity: 0.16,
+			side: THREE.DoubleSide
+		});
+		[[w, fw, 0, (h - fw) / 2], [w, fw, 0, (fw - h) / 2], [fw, h - fw * 2, (fw - w) / 2, 0],
+			[fw, h - fw * 2, (w - fw) / 2, 0]].forEach((f, j) => this.initPart("frame" + i + "_" + j,
+				"side", [f[0], f[1], t], [x + f[2], f[3], 0], parts));
 	},
 	setDrawer: function(popts) {
 		var oz = this.opts, t = oz.thickness, outer;
@@ -294,6 +316,58 @@ zero.core.Shelf = CT.Class({
 	getCompartment: function(compartment) {
 		return this[compartment] || this.lid || (this.drawers[0] && this[this.drawers[0]]);
 	},
+	// (opts.conceals - a key: see Thing.concealed()) standing in front of something (eg a door),
+	// till it's shoved aside (see shove()) - for the session
+	concealing: function() {
+		const c = this.opts.conceals;
+		return !!c && !zero.core.Thing.revealed(c);
+	},
+	// where a shove puts it: along its back (its local x - opts.shove: how far, default its width
+	// + 10 - negative, the other way), in the room
+	shoveTo: function() {
+		const oz = this.opts, d = oz.shove || (oz.width + 10),
+			yaw = (oz.rotation || [0, 0, 0])[1], p = oz.position;
+		return { x: p[0] + d * Math.cos(yaw), z: p[2] - d * Math.sin(yaw) };
+	},
+	// (a concealer - see concealing()) slid aside, scraping along the wall (opts.shoveTime - ms,
+	// 2500), uncovering what was behind it (see Thing.concealed()) - and for the session: back
+	// here, it's still aside (see unshoved())
+	shove: function() {
+		const zc = zero.core, per = zc.current.person, oz = this.opts, aud = zc.Appliance.audio,
+			to = this.shoveTo(), pos = this.placer.position;
+		if (!this.concealing())
+			return per && per.sayone(["it won't go any further", "that's far enough", "it's stuck"]);
+		if (this._shoving) return;
+		this._shoving = true;
+		aud && aud.slide && this.sfx(aud.slide);
+		per && per.sayone(["hnnngh", "it's heavy", "here goes", "come on..."]);
+		const dims = ["x", "z"].filter(d => Math.abs(to[d] - pos[d]) > 0.01);
+		let left = dims.length;
+		const done = () => {
+			if (--left > 0) return;
+			this.shoved();
+			zc.Thing.revealed(oz.conceals, true);
+			zc.Person.audio && this.sfx(zc.Person.audio.thud);
+			per && setTimeout(() => per.sayone(oz.revealSay || ["what's this?", "there's a door back here!",
+				"well, well, well", "a secret door!"]), 600);
+		};
+		dims.forEach(d => this.slide("position", d, to[d], oz.shoveTime || 2500, done));
+	},
+	// where it was shoved to (see shove()) - exactly (the slide overshoots a hair) - and its bounds
+	shoved: function() {
+		const to = this.shoveTo();
+		this.adjust("position", "x", to.x);
+		this.adjust("position", "z", to.z);
+		setTimeout(() => { // (once its matrices are current - like Gate.close())
+			this._shoving = false;
+			delete this.radii;
+			this._.setBounds();
+		}, 200);
+	},
+	// (built) shoved aside earlier this session: still aside
+	unshoved: function() {
+		this.opts.conceals && !this.concealing() && this.shoved();
+	},
 	stock: function() { // (its items - see zero.core.Item.home())
 		return this.opts.items;
 	},
@@ -473,6 +547,7 @@ zero.core.Shelf = CT.Class({
 	},
 	init: function(opts) {
 		this.opts = opts = zero.core.Shelf.fill(opts, this.opts);
+		opts.conceals && this.onReady(this.unshoved);
 	}
 }, zero.core.Thing);
 
