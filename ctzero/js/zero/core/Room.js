@@ -6,7 +6,7 @@ zero.core.Room = CT.Class({
 	},
 	_tickers: [],
 	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"],
-	_fixtures: ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "carpentry", "mirror", "planter", "aquarium"], // unpowered built-ins - environment.fixtures{}
+	_fixtures: ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "carpentry", "mirror", "planter", "aquarium", "paperroll"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
@@ -684,6 +684,8 @@ zero.core.Room = CT.Class({
 			pbase.subclass = zero.core.Flora.Planter;
 		else if (cat == "aquarium") // a fish tank - see zero.core.Fauna.Aquarium
 			pbase.subclass = zero.core.Fauna.Aquarium;
+		else if (cat == "paperroll") // toilet paper, paper towels - see zero.core.PaperRoll
+			pbase.subclass = zero.core.PaperRoll;
 		else if (cat == "waterheater")
 			pbase.subclass = zca.WaterHeater;
 		else if (cat == "watermain")

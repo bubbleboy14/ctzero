@@ -5,30 +5,47 @@
 // - flies: a menagerie of them, buzzing around the pile (see zero.base.fauna.fly)
 // - stink: a haze over it (see zero.base.particles.stink)
 (function() {
-const P2 = Math.PI / 2, DS = THREE.DoubleSide,
-	CANS = ["#d61f26", "#1f4fa8", "#1d8a3c", "#f2f2f2", "#e8c21c", "#7a1f6e", "#222222"],
-	HOLE = (y, r) => ({ circleGeometry: r, circleSegs: 12, position: [0, y, 0], // (a roll's end: its tube's hole)
-		rotation: [y > 0 ? -P2 : P2, 0, 0], material: { color: "#6e5232" } }),
-	// a roll (see junk's rolls): paper of radius r, len long, round a tube of radius hole. spent:
-	// so little paper left that the tube's ends show (a cardboard ring past the paper's edge), and a
-	// torn strip hanging off it
-	ROLL = (r, len, hole, color, tail) => ({
-		collider: [len + (tail ? 0.4 : 0), 2 * r + (tail ? 1 : 0), 2 * r + (tail ? 1 : 0)],
-		cylinderGeometry: [r, r, len - (tail ? 0.8 : 0), 16],
-		rotation: [0, 0, P2],
-		material: { color: color || "#f3f1ea" },
-		parts: [HOLE(len / 2 + 0.05, hole), HOLE(-len / 2 - 0.05, hole)].concat(tail ? [{
-			cylinderGeometry: [hole + 0.3, hole + 0.3, len, 12, 1, true], // (the tube, its ends bare)
-			material: { color: "#b08a5c", side: DS }
-		}, {
-			// (the strip: down the roll's front, from its middle to the floor. the roll's turned - its
-			// local x is up, y along -x: so the strip's [down, along the roll, thin])
-			boxGeometry: [r, len * 0.8, 0.15],
-			position: [-r / 2, 0, r + 0.1],
-			rotation: [0, 0.12, 0], // (a little loose: its bottom out from the roll)
-			material: { color: color || "#f3f1ea", side: DS }
-		}] : [])
-	}),
+const P2 = Math.PI / 2, DS = THREE.DoubleSide;
+// paper rolls (toilet paper, paper towels) - for the trash (see junk, below) and for rooms (see
+// zero.core.PaperRoll): radius (a full one's), length, hole (its cardboard tube's radius), color
+zero.base.paperroll = {
+	toilet: { radius: 6, length: 12, hole: 2.4, color: "#f3f1ea" },
+	towel: { radius: 6.5, length: 28, hole: 2.6, color: "#f7f6f0" },
+	// its shape (Thing opts), standing on end (its axis along y, its middle at 0): left - how much
+	// of its paper's left (1: full). a started one's a bit shorter than its tube - whose bare ends
+	// show - and has a loose strip (strip long - default: its radius), down (-x) its +z side
+	shape: function(paper, left, strip) {
+		const p = zero.base.paperroll[paper], len = p.length, tube = p.hole + 0.3, full = left >= 1,
+			r = Math.sqrt(tube * tube + left * (p.radius * p.radius - tube * tube)), // (by area)
+			sl = strip || r, end = side => ({ // (an end of its tube: the hole)
+				circleGeometry: p.hole,
+				circleSegs: 12,
+				position: [0, side * (len / 2 + 0.05), 0],
+				rotation: [-side * P2, 0, 0],
+				material: { color: "#6e5232" }
+			});
+		return {
+			cylinderGeometry: [r, r, len - (full ? 0 : 0.8), 24],
+			material: { color: p.color },
+			parts: [end(1), end(-1)].concat(full ? [] : [{
+				cylinderGeometry: [tube, tube, len, 12, 1, true],
+				material: { color: "#b08a5c", side: DS }
+			}, {
+				boxGeometry: [sl, len - 0.8, 0.15],
+				position: [-sl / 2, 0, r + 0.1],
+				rotation: [0, 0.12, 0], // (a little loose: its end out from the roll)
+				material: { color: p.color, side: DS }
+			}])
+		};
+	}
+};
+const CANS = ["#d61f26", "#1f4fa8", "#1d8a3c", "#f2f2f2", "#e8c21c", "#7a1f6e", "#222222"],
+	// a paper roll, as junk: lying on its side (its axis along x) - see zero.base.paperroll
+	ROLL = (paper, left) => {
+		const shape = zero.base.paperroll.shape(paper, left), g = shape.cylinderGeometry,
+			len = zero.base.paperroll[paper].length, d = 2 * g[0] + (left < 1 ? 1 : 0);
+		return CT.merge({ collider: [len, d, d], rotation: [0, 0, P2] }, shape);
+	},
 	W = "/maps/one/white.jpg",
 	CARDBOARD = { texture: W, material: { color: 0xb08a5c } },
 	BAG = { texture: null, material: { color: 0x151515, shininess: 90, specular: 0x444444 } };
@@ -253,13 +270,11 @@ zero.base.junk = {
 			material: { color: "#d9a35a" }
 		})))
 	},
-	// rolls: paper (radius r) around a cardboard tube (radius 2.4 or 2.6), lying on its side (its axis
-	// along x), the tube's holes at its ends. full ones (eg for a bathroom - not in the trash), and
-	// spent ones: a thin layer left, a torn strip hanging off it
-	"toilet paper roll": ROLL(6, 12, 2.4),
-	"paper towel roll": ROLL(6.5, 28, 2.6, "#f7f6f0"),
-	"spent toilet paper roll": ROLL(3, 12, 2.4, null, true),
-	"spent paper towel roll": ROLL(3.3, 28, 2.6, "#f7f6f0", true),
+	// paper rolls: full ones (not in the trash), and spent ones - a thin layer left, a torn strip
+	"toilet paper roll": ROLL("toilet", 1),
+	"paper towel roll": ROLL("towel", 1),
+	"spent toilet paper roll": ROLL("toilet", 0.06),
+	"spent paper towel roll": ROLL("towel", 0.07),
 	"cardboard tube": { // an empty roll's - a little squashed
 		collider: [12, 5, 6],
 		cylinderGeometry: [2.5, 2.5, 12, 12, 1, true],
