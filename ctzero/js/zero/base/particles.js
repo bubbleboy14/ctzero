@@ -235,7 +235,8 @@ zero.base.particles = {
 		sizeVariance: 10,
 		velocity: [0, 3, 0],
 		velVariance: [5, 1, 5],
-		dissolve: 0.06,
+		opacity: 0.45, // (each puff starts this faint - Particles' default's 0.9)
+		dissolve: 0.03, // (half as fast: each still lasts 15s - opacity / dissolve - and grows as big)
 		grow: 0.12,
 		drip: true,
 		pmat: {

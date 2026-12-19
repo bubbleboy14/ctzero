@@ -74,6 +74,10 @@ zero.core.Clutter = CT.Class({
 				null, zc.util.transMat(), oz.friction);
 		delete shape.collider;
 		delete shape.offset;
+		if (jd.colors) { // (a color, at random - eg a can's brand)
+			shape.material.color = CT.data.choice(jd.colors);
+			delete shape.colors;
+		}
 		this.junk.push(zc.util.thing({
 			name: this.name + "junk" + this.junk.length,
 			position: (jd.offset || [0, 0, 0]).map(v => v * sc),

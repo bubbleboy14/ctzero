@@ -5,7 +5,31 @@
 // - flies: a menagerie of them, buzzing around the pile (see zero.base.fauna.fly)
 // - stink: a haze over it (see zero.base.particles.stink)
 (function() {
-const W = "/maps/one/white.jpg",
+const P2 = Math.PI / 2, DS = THREE.DoubleSide,
+	CANS = ["#d61f26", "#1f4fa8", "#1d8a3c", "#f2f2f2", "#e8c21c", "#7a1f6e", "#222222"],
+	HOLE = (y, r) => ({ circleGeometry: r, circleSegs: 12, position: [0, y, 0], // (a roll's end: its tube's hole)
+		rotation: [y > 0 ? -P2 : P2, 0, 0], material: { color: "#6e5232" } }),
+	// a roll (see junk's rolls): paper of radius r, len long, round a tube of radius hole. spent:
+	// so little paper left that the tube's ends show (a cardboard ring past the paper's edge), and a
+	// torn strip hanging off it
+	ROLL = (r, len, hole, color, tail) => ({
+		collider: [len + (tail ? 0.4 : 0), 2 * r + (tail ? 1 : 0), 2 * r + (tail ? 1 : 0)],
+		cylinderGeometry: [r, r, len - (tail ? 0.8 : 0), 16],
+		rotation: [0, 0, P2],
+		material: { color: color || "#f3f1ea" },
+		parts: [HOLE(len / 2 + 0.05, hole), HOLE(-len / 2 - 0.05, hole)].concat(tail ? [{
+			cylinderGeometry: [hole + 0.3, hole + 0.3, len, 12, 1, true], // (the tube, its ends bare)
+			material: { color: "#b08a5c", side: DS }
+		}, {
+			// (the strip: down the roll's front, from its middle to the floor. the roll's turned - its
+			// local x is up, y along -x: so the strip's [down, along the roll, thin])
+			boxGeometry: [r, len * 0.8, 0.15],
+			position: [-r / 2, 0, r + 0.1],
+			rotation: [0, 0.12, 0], // (a little loose: its bottom out from the roll)
+			material: { color: color || "#f3f1ea", side: DS }
+		}] : [])
+	}),
+	W = "/maps/one/white.jpg",
 	CARDBOARD = { texture: W, material: { color: 0xb08a5c } },
 	BAG = { texture: null, material: { color: 0x151515, shininess: 90, specular: 0x444444 } };
 zero.base.clutter = {
@@ -111,10 +135,13 @@ zero.base.clutter = {
 		layers: 0,
 		friction: 0.8,
 		junk: {
-			count: 16,
+			count: 24,
 			names: ["banana peel", "fish skeleton", "crumpled paper", "crumpled paper", "crushed can",
-				"crushed can", "pizza box", "trash bag", "trash bag", "trash bag", "burger", "pizza",
-				"apple", "donut", "hot dog", "soda"] // (bags and paper twice: bulk)
+				"crushed can", "soda can", "soda can", "pizza box", "pizza box", "open pizza box",
+				"spent toilet paper roll", "spent paper towel roll", "cardboard tube", "cardboard tube",
+				"plastic bottle", "coffee cup", "milk carton", "takeout box",
+				"trash bag", "trash bag", "trash bag", "burger", "pizza", "apple", "donut", "hot dog",
+				"soda"] // (bags, paper, cans, boxes and tubes twice: bulk. rolls: spent ones - see junk's rolls)
 		},
 		flies: 6,
 		stink: true
@@ -123,7 +150,8 @@ zero.base.clutter = {
 
 // junk (see zero.base.clutter's junk): a piece's simple physics shape (collider: [x, y, z] - a
 // box, invisible), and what's seen, riding it - its own shape (Thing opts), or a food's (food:
-// a zero.base.food name). offset: the shape from the collider's middle. or soft: a soft volume
+// a zero.base.food name). offset: the shape from the collider's middle. colors: its material's
+// color, picked at random per piece (eg cans: a few brands). or soft: a soft volume
 // (see zero.core.ammo.softVolume() - { radius, stretch, mass, pressure, stiffness, friction,
 // material }) - eg a trash bag
 zero.base.junk = {
@@ -168,6 +196,7 @@ zero.base.junk = {
 	},
 	"crushed can": { // a soda can, squashed flat-ish
 		collider: [12, 6, 12],
+		colors: CANS,
 		cylinderGeometry: [5, 5, 8, 12],
 		rotation: [Math.PI / 2, 0, 0.3],
 		scale: [1.2, 1, 0.55],
@@ -187,6 +216,117 @@ zero.base.junk = {
 			cylinderGeometry: [8, 8, 0.2, 16],
 			position: [4, 2.05, -3],
 			material: { color: "#7a5a2a", transparent: true, opacity: 0.6 }
+		}]
+	},
+	"soda can": { // a whole one, lying on its side (its axis along x)
+		collider: [17, 10, 10],
+		colors: CANS,
+		cylinderGeometry: [5, 5, 16, 16],
+		rotation: [0, 0, P2],
+		material: { color: "#d61f26", shininess: 90 },
+		parts: [8.4, -8.4].map(y => ({
+			cylinderGeometry: y > 0 ? [4.6, 5, 0.8, 16] : [5, 4.6, 0.8, 16],
+			position: [0, y, 0],
+			material: { color: "#c8c8c8", shininess: 100 }
+		}))
+	},
+	"open pizza box": { // opened out flat - the lid lying behind it (from its hinge along the back
+		// edge, a little lifted) - a few crusts and a grease stain inside. (the collider takes in the lid too: offset)
+		collider: [30, 3, 60],
+		offset: [0, -1, 15],
+		boxGeometry: [30, 2, 30],
+		position: [0, 1, 0],
+		material: { color: "#c4a072" },
+		parts: [{
+			boxGeometry: [30, 0.6, 30],
+			position: [0, 1.3, -30],
+			rotation: [-0.06, 0, 0],
+			material: { color: "#c4a072" }
+		}, {
+			cylinderGeometry: [9, 9, 0.2, 16],
+			position: [-2, 1.05, 2],
+			material: { color: "#7a5a2a", transparent: true, opacity: 0.6 }
+		}].concat([[6, 5, 0.4], [-7, -4, 2.1], [1, 9, -0.9]].map(c => ({ // (crusts: little arcs)
+			torusGeometry: [3, 0.9, 6, 10, Math.PI],
+			position: [c[0], 1.9, c[1]],
+			rotation: [-P2, 0, c[2]],
+			material: { color: "#d9a35a" }
+		})))
+	},
+	// rolls: paper (radius r) around a cardboard tube (radius 2.4 or 2.6), lying on its side (its axis
+	// along x), the tube's holes at its ends. full ones (eg for a bathroom - not in the trash), and
+	// spent ones: a thin layer left, a torn strip hanging off it
+	"toilet paper roll": ROLL(6, 12, 2.4),
+	"paper towel roll": ROLL(6.5, 28, 2.6, "#f7f6f0"),
+	"spent toilet paper roll": ROLL(3, 12, 2.4, null, true),
+	"spent paper towel roll": ROLL(3.3, 28, 2.6, "#f7f6f0", true),
+	"cardboard tube": { // an empty roll's - a little squashed
+		collider: [12, 5, 6],
+		cylinderGeometry: [2.5, 2.5, 12, 12, 1, true],
+		rotation: [0, 0, P2],
+		scale: [0.8, 1, 1],
+		material: { color: "#b08a5c", side: DS }
+	},
+	"plastic bottle": { // a water bottle, lying down (along x): its body, shoulder, cap
+		collider: [22, 7, 7],
+		offset: [2.7, 0, 0], // (its neck's toward -x: turned, its local y is -x)
+		cylinderGeometry: [3.2, 3.2, 16, 12],
+		rotation: [0, 0, P2],
+		material: { color: "#bcd8e8", transparent: true, opacity: 0.5, shininess: 100 },
+		parts: [{
+			cylinderGeometry: [1.2, 3.2, 4, 12],
+			position: [0, 10, 0],
+			material: { color: "#bcd8e8", transparent: true, opacity: 0.5, shininess: 100 }
+		}, {
+			cylinderGeometry: [1.3, 1.3, 1.5, 10],
+			position: [0, 12.7, 0],
+			material: { color: "#2a5fb0" }
+		}]
+	},
+	"coffee cup": { // a paper one (tapered, a sleeve, a lid), on its side
+		collider: [14, 9, 9],
+		offset: [0.6, 0, 0],
+		cylinderGeometry: [4.2, 3.2, 12, 16],
+		rotation: [0, 0, P2],
+		material: { color: "#f2efe8" },
+		parts: [{
+			cylinderGeometry: [4.05, 3.65, 4, 16],
+			position: [0, 0.5, 0],
+			material: { color: "#8a6a44" }
+		}, {
+			cylinderGeometry: [4.5, 4.4, 1.2, 16],
+			position: [0, 6.5, 0],
+			material: { color: "#222222" }
+		}]
+	},
+	"milk carton": { // a box with a gable top (a prism: a 3-sided cylinder, its ridge along z), a blue band
+		collider: [7, 15, 7],
+		offset: [0, -7.5, 0],
+		boxGeometry: [7, 9, 7],
+		position: [0, 4.5, 0],
+		material: { color: "#f4f4f0" },
+		parts: [{
+			cylinderGeometry: [4.04, 4.04, 7, 3],
+			position: [0, 6.52, 0], // (from the box's middle: its base - 2.02 under its middle - on the box's top)
+			rotation: [-P2, 0, 0],
+			material: { color: "#f4f4f0", flatShading: true }
+		}, {
+			boxGeometry: [7.05, 2.5, 7.05],
+			position: [0, 0.5, 0],
+			material: { color: "#2a6fc4" }
+		}]
+	},
+	"takeout box": { // a folded paper food box (a square frustum - a 4-sided cylinder), its wire handle
+		collider: [10, 13, 10],
+		offset: [0, -2, 0], // (the handle sticks up)
+		cylinderGeometry: [7, 5, 9, 4],
+		rotation: [0, Math.PI / 4, 0],
+		material: { color: "#f4f1e8", flatShading: true },
+		parts: [{
+			torusGeometry: [4, 0.15, 4, 12, Math.PI],
+			position: [0, 4.5, 0],
+			rotation: [0, -Math.PI / 4, 0],
+			material: { color: "#aaaaaa", shininess: 100 }
 		}]
 	},
 	"trash bag": { // a full black bag - soft (a pressurized soft body: it slumps and squishes - see
