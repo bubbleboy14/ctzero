@@ -13,8 +13,9 @@ zero.base.paperroll = {
 	towel: { radius: 6.5, length: 28, hole: 2.6, color: "#f7f6f0" },
 	// its shape (Thing opts), standing on end (its axis along y, its middle at 0): left - how much
 	// of its paper's left (1: full). a started one's a bit shorter than its tube - whose bare ends
-	// show - and has a loose strip (strip long - default: its radius), down (-x) its +z side
-	shape: function(paper, left, strip) {
+	// show - and has a loose strip (strip long - default: its radius), down (-x) its +z side.
+	// point: the strip's end's folded to a point (like a nice hotel's)
+	shape: function(paper, left, strip, point) {
 		const p = zero.base.paperroll[paper], len = p.length, tube = p.hole + 0.3, full = left >= 1,
 			r = Math.sqrt(tube * tube + left * (p.radius * p.radius - tube * tube)), // (by area)
 			sl = strip || r, end = side => ({ // (an end of its tube: the hole)
@@ -34,7 +35,15 @@ zero.base.paperroll = {
 				boxGeometry: [sl, len - 0.8, 0.15],
 				position: [-sl / 2, 0, r + 0.1],
 				rotation: [0, 0.12, 0], // (a little loose: its end out from the roll)
-				material: { color: p.color, side: DS }
+				material: { color: p.color, side: DS },
+				parts: point ? [{ // (a triangle - a 3-sided circle: 1.5 by sqrt(3), unscaled - 4.5 long)
+					circleGeometry: 1,
+					circleSegs: 3,
+					position: [-sl / 2 - 1.5, 0, 0],
+					rotation: [0, 0, Math.PI],
+					scale: [3, (len - 0.8) / Math.sqrt(3), 1],
+					material: { color: p.color, side: DS }
+				}] : []
 			}])
 		};
 	}
