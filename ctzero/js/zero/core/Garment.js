@@ -1,6 +1,8 @@
 zero.core.Garment = CT.Class({
 	CLASSNAME: "zero.core.Garment",
 	preassemble: function() {
+		if (this.opts.mirror)
+			this.mirror();
 		const oz = this.opts, pz = oz.parts, otz = oz.onlyTex, ammo = zero.core.ammo,
 			rz = oz.rigids;
 		let i, p;
@@ -22,6 +24,21 @@ zero.core.Garment = CT.Class({
 			}
 		}
 		this.addColliders();
+	},
+	// opts.mirror: it's made for the left (eg a foot, its big toe on the inside) - on a right bone, flipped
+	mirror: function() {
+		const oz = this.opts, b = (oz.bones || [])[oz.bone], flip = p => {
+			const f = Object.assign({}, p); // (the template's own parts are left alone)
+			if (p.position)
+				f.position = [-p.position[0], p.position[1], p.position[2]];
+			if (p.rotation)
+				f.rotation = [p.rotation[0], -p.rotation[1], -p.rotation[2]];
+			if (p.parts)
+				f.parts = p.parts.map(flip);
+			return f;
+		};
+		if (b && b.name.startsWith("right_"))
+			oz.parts = oz.parts.map(flip);
 	},
 	// colliders: ["thighs", ...] - presets from zero.base.clothes.colliders, shared with (and
 	// ref-counted by) the wearer (see Body.collide()), so they're never doubled up - eg with

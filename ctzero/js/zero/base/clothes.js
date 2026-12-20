@@ -435,6 +435,85 @@ zero.base.clothes = {
 			torusGeometry: true,
 			rotation: [1, 0, 0],
 			scale: [3, 3, 3]
+		},
+		hobbitfoot: { // a big, bare, hairy foot, over the wearer's own - and a rolled-up trouser cuff
+			mirror: true, // (this is the left - see zero.core.Garment)
+			parts: [{
+				name: "shin",
+				cylinderGeometry: [3.1, 3.4, 8.5, 18],
+				position: [0, 2.2, 0.5],
+				material: { color: 0xa06e50, shininess: 12, specular: 0x222222 }
+			}, {
+				name: "cuff",
+				torusGeometry: [3, 1.05, 10, 24],
+				rotation: [Math.PI / 2, 0, 0],
+				position: [0, 5.7, 0.6],
+				material: { color: 0x17171a, shininess: 10 }
+			}, {
+				name: "heel",
+				sphereGeometry: 3.1,
+				sphereSegs: 18,
+				position: [0.2, -1.2, -0.6],
+				scale: [1, 0.9, 1.1],
+				material: { color: 0xa06e50, shininess: 12, specular: 0x222222 }
+			}, {
+				name: "sole",
+				sphereGeometry: 4,
+				sphereSegs: 18,
+				position: [0.6, -2.7, 4],
+				scale: [0.95, 0.4, 1.7],
+				material: { color: 0xa06e50, shininess: 12, specular: 0x222222 }
+			}, {
+				name: "instep", // (the hairy part)
+				sphereGeometry: 4,
+				sphereSegs: 22,
+				position: [0.4, -1.5, 4.6],
+				rotation: [0.2, 0, 0],
+				scale: [0.88, 0.66, 1.7],
+				material: { color: 0xa06e50, shininess: 12, specular: 0x222222 },
+				parts: [{
+					name: "hair",
+					sphereGeometry: 3.6, // (just the top of it)
+					sphereSegs: 22,
+					position: [0, 1.15, -0.1],
+					scale: [0.98, 0.92, 0.95],
+					material: { color: 0x6b3f1d },
+					fur: { length: 1.5, density: 5, root: 0.5, part: [0, 0, -100], comb: 1.2, droop: 0.35, curl: 0.6 }
+				}]
+			}, {
+				name: "ball",
+				sphereGeometry: 4.3,
+				sphereSegs: 22,
+				position: [0.5, -2.1, 8.8],
+				scale: [1, 0.45, 0.95],
+				material: { color: 0xa06e50, shininess: 12, specular: 0x222222 }
+			}].concat([ // (toes, the big one first: how far over, forward, size)
+				[-2.4, 13, 1.45], [-0.2, 13.2, 1.05], [1.5, 12.7, 0.95], [3, 11.9, 0.9], [4.3, 10.7, 0.85]
+			].map(([x, z, r], i) => ({
+				name: "toe" + i,
+				sphereGeometry: r,
+				sphereSegs: 14,
+				position: [x, r - 3.9, z],
+				rotation: [0, i * 0.07 - 0.05, 0],
+				scale: [1, 0.95, 1.5],
+				material: { color: 0xa06e50, shininess: 12, specular: 0x222222 },
+				parts: [{
+					name: "nail",
+					sphereGeometry: r * 0.62,
+					sphereSegs: 10,
+					position: [0, r * 0.62, r * 0.55],
+					rotation: [0.6, 0, 0],
+					scale: [1, 0.4, 0.9],
+					material: { color: 0xa88068, shininess: 30 }
+				}].concat((i < 3) ? [{
+					name: "tuft",
+					sphereGeometry: r * 0.5,
+					sphereSegs: 10,
+					position: [0, r * 0.58, -r * 0.4],
+					material: { color: 0x6b3f1d },
+					fur: { length: 0.7, density: 5, root: 0.45, part: [0, 0, -100], comb: 1, droop: 0.2, layers: 8 }
+				}] : [])
+			})))
 		}
 	},
 	toe: {},
