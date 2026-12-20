@@ -91,6 +91,7 @@ zero.base.fauna = {
 		body: "blue",
 		wing: "blue",
 		wingStyle: "bird",
+		plumage: { tail: 7, flat: true }, // (see zero.core.Fauna.plumage)
 		flying: true
 	},
 	snake: {
@@ -287,7 +288,7 @@ zero.base.fauna = {
 		headScale: 0.4,
 		limbScale: 0.4,
 		hairStyle: "mohawk",
-		tailStyle: "chicken",
-		wingStyle: "bird"
+		wingStyle: "bird",
+		plumage: { tail: 9 } // (feathered all over, with a fan tail - see zero.core.Fauna.plumage)
 	}
 };

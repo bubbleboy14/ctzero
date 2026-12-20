@@ -190,6 +190,17 @@ zero.core.Fauna = CT.Class({
 		return fur && CT.merge(opts, along && { part: [0, -100, 0], droop: 0 },
 			shorter && { length: fur.length * shorter }, fur);
 	},
+	// opts.plumage: feathers all over (see zero.core.Fauna.plumage) - a part, for the head, or a body segment (the rump:
+	// the last, with the tail feathers too)
+	plumage: function(where) {
+		var oz = this.opts;
+		return oz.plumage ? [{
+			name: "plumage",
+			kind: "plumage",
+			matinstance: this.materials[(where == "head") ? "plumehead" : "plume"],
+			geometry: zero.core.Fauna.plumage(oz.heft, where, oz.plumage)
+		}] : [];
+	},
 	preassemble: function() {
 		var oz = this.opts, pz = oz.parts, tbase,
 			i, soz, bmat = this.materials.body;
@@ -203,7 +214,8 @@ zero.core.Fauna = CT.Class({
 				position: [0, oz.headY, 0],
 				sphereGeometry: oz.heft,
 				fur: this.coat({ bare: [0, -oz.heft / 5, oz.heft, oz.heft * 0.8] }), // (its face)
-				scale: [oz.headScale, oz.headScale, oz.headScale]
+				scale: [oz.headScale, oz.headScale, oz.headScale],
+				parts: this.plumage("head")
 			});
 		}
 		for (i = 0; i < oz.segments; i++) {
@@ -220,7 +232,7 @@ zero.core.Fauna = CT.Class({
 				scale: [oz.taper, oz.taper, oz.taper]
 			};
 			pz.push(soz);
-			pz = soz.parts = [];
+			pz = soz.parts = this.plumage((i == oz.segments - 1) ? "rump" : "body");
 		}
 		if (oz.tailStyle) {
 			tbase = zero.base.body.tail[oz.tailStyle];
@@ -257,6 +269,16 @@ zero.core.Fauna = CT.Class({
 		["head", "tail", "leg", "ear"].forEach(function(kind) {
 			mats[kind] = oz[kind] ? randMat(oz[kind]) : mats.body;
 		});
+		if (oz.plumage) { // (shaded by vertex - quills, and some variety - in its body's, or head's, color)
+			["plume", "plumehead"].forEach(function(kind) {
+				mats[kind] = new THREE.MeshPhongMaterial({
+					color: mats[(kind == "plume") ? "body" : "head"].color,
+					vertexColors: THREE.VertexColors,
+					side: THREE.DoubleSide,
+					shininess: 12
+				});
+			});
+		}
 	},
 	init: function(opts) {
 		opts = this.opts = CT.merge(opts, zero.base.fauna[opts.kind], {
@@ -294,6 +316,7 @@ zero.core.Fauna = CT.Class({
 			wingStyle: null, // (see zero.core.Fauna.Wing)
 			wingSize: 0.6,
 			wingMaterial: null,
+			plumage: null, // { tail: feathers in its tail fan, size: of the feathers } (see zero.core.Fauna.plumage)
 			flapDim: "z"
 		}, this.opts);
 		if (opts.loader == "FBXLoader") {
@@ -314,6 +337,78 @@ zero.core.Fauna = CT.Class({
 		opts.bob && this.setBob(opts.bob);
 	}
 }, zero.core.Thing);
+
+// feathers all over a sphere (radius r - a body segment's, or head's): rows of them, from the front, each lying back along
+// it, over the roots of the next row. where: "head" (its face bare), "body", or "rump" (the last segment - with a tail
+// fan, up and arching back - or with popts.flat, a songbird's, spread out flat behind: popts.tail feathers, default 9).
+// popts.size: of the feathers, over the usual. made once, shared
+zero.core.Fauna._plumes = {};
+zero.core.Fauna.plumage = function(r, where, popts) {
+	var size = popts.size || 1, tail = ("tail" in popts) ? popts.tail : 9,
+		flat = !!popts.flat, k = [r, where, size, tail, flat].join(), plumes = zero.core.Fauna._plumes,
+		PI = Math.PI, sin = Math.sin, cos = Math.cos, seed = 1,
+		rand = function() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, // (the same every time)
+		cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+		// a feather along path(u) - its quill: [point, across (the way its vane spreads), its face's normal]
+		feather = function(b, path, width, shade) {
+			b.sheet(6, 4, function(u, v) {
+				var c = v * 2 - 1, w = width * Math.min(1, 0.35 + 2.2 * u) * Math.sqrt(Math.max(0.002, 1 - Math.pow(u, 7))),
+					q = path(u), p = q[0], s = q[1], n = q[2], up = 0.12 * width * (1 - Math.abs(c));
+				return [p[0] + s[0] * c * w + n[0] * up, p[1] + s[1] * c * w + n[1] * up, p[2] + s[2] * c * w + n[2] * up,
+					shade * (c ? 1 - 0.22 * Math.abs(c) - (c < 0 ? 0.1 : 0) : 0.66) * (0.8 + 0.2 * u)];
+			});
+		};
+	if (!plumes[k]) {
+		plumes[k] = zero.core.Wings.geometry(function(b) {
+			var length = r * 0.6 * size, width = r * 0.24 * size, rows = Math.max(3, Math.round(10 / size)),
+				from = (where == "head") ? 0.75 : 0.08, to = PI - 0.15, row, th, count, i, ph, cut, len;
+			for (row = 0; row < rows; row++) {
+				th = from + (to - from) * row / (rows - 1);
+				count = Math.max(4, Math.round(2 * PI * r * sin(th) / (width * 1.25)));
+				for (i = 0; i < count; i++) {
+					ph = (i + (row % 2) * 0.5) / count * 2 * PI;
+					len = length * (0.85 + 0.3 * rand());
+					// (from its root, on the sphere, back along it - following its curve - each row a little
+					// above the ones behind, so they don't fight)
+					feather(b, function(u) {
+						var l = len * u, t = th + l / r, rr = r * (1.01 + 0.006 * (rows - row)) + 0.04 * l,
+							n = [sin(t) * cos(ph), sin(t) * sin(ph), cos(t)],
+							d = [cos(t) * cos(ph), cos(t) * sin(ph), -sin(t)];
+						return [[n[0] * rr, n[1] * rr, n[2] * rr], cross(n, d), n];
+					}, width, 0.82 + 0.18 * rand());
+				}
+			}
+			if (where != "rump") return;
+			for (i = 0; flat && i < tail; i++) { // (flat: straight back, spread side to side, tipping up a bit at the ends)
+				cut = (tail > 1) ? (i / (tail - 1) * 2 - 1) : 0; // (-1 to 1: side to side)
+				len = r * 1.5 * size * (1 - 0.15 * Math.abs(cut)) * (0.95 + 0.1 * rand());
+				feather(b, function(u) {
+					var a = 0.5 * cut, l = len * u, lift = 0.1 * l + 0.06 * l * l / len;
+					return [[sin(a) * l, r * 0.25 + 0.01 * i + lift, -r * 0.8 - cos(a) * l],
+						[cos(a), 0, sin(a)], [0, 1, 0]];
+				}, r * 0.3 * size, 0.7 + 0.15 * rand());
+			}
+			for (i = 0; !flat && i < tail; i++) { // (the fan: long, arching sickles, faces to the sides - spread from up to back)
+				cut = (tail > 1) ? (i / (tail - 1) * 2 - 1) : 0; // (-1 to 1: back to up)
+				len = r * 1.6 * size * (1 - 0.3 * Math.abs(cut)) * (0.9 + 0.2 * rand());
+				feather(b, function(u) {
+					var x = 0, y = 0, z = 0, j, ps, steps = 8, du = u / steps, a = ((i % 2) ? 0.12 : -0.12) * (1 - Math.abs(cut)),
+						ps0 = 0.95 + 0.5 * cut;
+					for (j = 0; j < steps; j++) { // (along its arch: up and back, curling over and down at the tip)
+						ps = ps0 - 1.3 * (j + 0.5) * du;
+						x += sin(a) * du;
+						y += sin(ps) * cos(a) * du;
+						z -= cos(ps) * cos(a) * du;
+					}
+					ps = ps0 - 1.3 * u;
+					return [[r * 0.75 * sin(a) + x * len, r * 0.35 + y * len, -r * 0.8 + z * len],
+						[0, cos(ps), sin(ps)], [cos(a), 0, 0]];
+				}, r * 0.22 * size, 0.55 + 0.15 * rand());
+			}
+		}, 1);
+	}
+	return plumes[k];
+};
 
 zero.core.Fauna.Segment = CT.Class({
 	CLASSNAME: "zero.core.Fauna.Segment",
