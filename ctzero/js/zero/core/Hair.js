@@ -53,7 +53,24 @@ zero.core.Hair = CT.Class({
 		zcu.shouldSkip(false, r) || this.tickBatch();
 	},
 	vizbit: function() {
-		return this.strand0.seg0.thring;
+		return this.strand0 && this.strand0.seg0.thring;
+	},
+	// too short for strands (opts.overgrow, with opts.fur): it's fur, on a patch of the head itself (it can have
+	// strands too, in the same color - eg a handlebar mustache's tips)
+	setColor: function(col) {
+		var oz = this.opts;
+		if (this.material)
+			this.material.color = new THREE.Color(col);
+		if (oz.overgrow) {
+			oz.material = CT.merge({ color: col }, oz.material);
+			zero.core.fur.grow(this);
+		}
+	},
+	onready: function() {
+		var oz = this.opts;
+		if (this.removed) // (swapped out before it was even built - which just put it back)
+			return (oz.anchor || oz.scene).remove(this.outerGroup());
+		oz.overgrow && zero.core.fur.grow(this);
 	},
 	init: function(opts) {
 		this.opts = opts = CT.merge(opts, {
@@ -64,6 +81,8 @@ zero.core.Hair = CT.Class({
 			offz: 0,
 			position: [0, 10, 4]
 		}, this.opts);
+		if (opts.overgrow)
+			opts.material = CT.merge(opts.material, { color: opts.fur.color });
 		if (opts.repart)
 			opts.parts = zero.base.body.hair[opts.name].parts;
 		this.cur = 0;

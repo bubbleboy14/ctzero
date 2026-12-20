@@ -495,6 +495,37 @@ zero.base.clothes.head = { // hats
 			scale: [12, 0.2, 0.2]
 		}]
 	},
+	sunglasses: { // aviators: gold frames, dark lenses
+		parts: [-1, 1].reduce((all, side) => all.concat([{
+			name: "rim" + side,
+			torusGeometry: [1, 0.07, 6, 28],
+			position: [side * 2.9, 5.4, 11],
+			rotation: [0, side * 0.25, side * 0.2], // (wrapped around the face a bit, drooping outward)
+			scale: [2.4, 1.9, 1.5],
+			material: { color: 0xc9a23a, shininess: 120 }
+		}, {
+			name: "lens" + side,
+			sphereGeometry: 1,
+			sphereSegs: 20,
+			position: [side * 2.9, 5.4, 11],
+			rotation: [0, side * 0.25, side * 0.2],
+			scale: [2.4, 1.9, 0.3],
+			material: { color: 0x0b0d10, specular: 0x99aabb, shininess: 150 }
+		}, {
+			name: "arm" + side,
+			boxGeometry: true,
+			position: [side * 6, 6.1, 6],
+			rotation: [0, side * -0.13, 0],
+			scale: [0.2, 0.25, 9.6],
+			material: { color: 0xc9a23a, shininess: 120 }
+		}]), [{
+			name: "bridge",
+			boxGeometry: true,
+			position: [0, 6.3, 11.4],
+			scale: [1.8, 0.2, 0.2],
+			material: { color: 0xc9a23a, shininess: 120 }
+		}])
+	},
 	clownnose: {
 		sphereGeometry: 2,
 		position: [0, 3, 12],

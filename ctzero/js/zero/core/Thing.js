@@ -774,6 +774,8 @@ zero.core.Thing = CT.Class({
 		for (var m in this.opts.mti)
 			this.morphTargetInfluences(m, this.opts.mti[m]);
 		oz.fur && zero.core.fur.grow(this);
+		for (var p of this.parts || []) // (rebuilt: whatever grew on the old one)
+			p.opts.overgrow && zero.core.fur.grow(p);
 		this.place();
 		this.assemble();
 	},
@@ -956,6 +958,8 @@ zero.core.Thing = CT.Class({
 			bmap: this.bmap || {},
 			sharedmat: oz.sharedmat
 		};
+		if (child.overgrow) // (its fur grows on this - see zero.core.fur)
+			chopts.furOn = this;
 		if (oz.sharedmat)
 			chopts.matinstance = this.getMaterial();
 		var thing = zero.core.util.thing(CT.merge(child, chopts, oz.chweaks[child.name]), function(tng) {

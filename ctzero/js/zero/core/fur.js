@@ -14,6 +14,7 @@
 //   comb: how far strands lean, over standing straight up (0)
 //   part: the point (in the mesh's own space) they're combed away from - eg a nose
 //   droop: how much the lean is downward, over away from the part
+//   sparse: true for no undercoat - skin shows between thinner strands (eg stubble)
 //   layers: shells, up close - fewer with distance (see near, far)
 zero.core.fur = {
 	defaults: {
@@ -72,6 +73,7 @@ zero.core.fur = {
 		"uniform float furDensity;",
 		"uniform float furFar;",
 		"uniform float furRoot;",
+		"uniform float furSparse;",
 		"varying vec2 vFurUv;",
 		"varying vec3 vFurPos;",
 		"varying vec3 vFurNorm;",
@@ -97,8 +99,8 @@ zero.core.fur = {
 		"vec2 furOff = vec2(furRand(furCell + 17.0), furRand(furCell + 41.0)) - 0.5;",
 		"float furTop = mix(0.55, 1.0, furR);",
 		// (the bottom layer's solid - an undercoat, so skin doesn't show between strands)
-		"if (vFurH > 0.0 && length(fract(furG) - 0.5 - furOff * 0.3)",
-		"	> mix(0.42, 0.75, furFar) * (1.0 - 0.8 * vFurH / furTop)) discard;",
+		"if ((vFurH > 0.0 || furSparse > 0.0) && length(fract(furG) - 0.5 - furOff * 0.3)",
+		"	> mix(0.42, 0.75, furFar) * (1.0 - 0.8 * vFurH / furTop) * (1.0 - 0.35 * furSparse)) discard;",
 		"diffuseColor.rgb *= mix(furRoot, 1.25, vFurH) * mix(0.8, 1.15, furRand(furCell + 73.0));"
 	].join("\n"),
 	_patcher: function(uz) { // (same source for all fur: they share a program)
@@ -159,14 +161,17 @@ zero.core.fur = {
 				= Math.round(oz.layers + (oz.least - oz.layers) * Math.sqrt(far));
 		};
 	},
-	// grows (or regrows, or with no length, just sheds) a thing's fur, per its opts.fur
+	// grows (or regrows, or with no length, just sheds) a thing's fur, per its opts.fur - on itself, or
+	// (opts.overgrow: eg a crewcut, or a goatee - see zero.core.Hair) on whatever it's attached to, in its own color
 	grow: function(thing) {
-		var zcf = zero.core.fur, thring = thing.thring, oz = thing.opts.fur, uz, mat, fur,
+		var zcf = zero.core.fur, on = thing.opts.furOn || thing, thring = on.thring, oz = thing.opts.fur, uz, mat, fur,
 			skinned = thring && thring.isSkinnedMesh;
+		if (oz && on != thing && thing.opts.material && "color" in thing.opts.material)
+			oz = CT.merge({ color: thing.opts.material.color }, oz);
 		if (oz)
 			oz = skinned ? CT.merge(oz, zcf.defaults)
 				: CT.merge(oz, zcf.shape, { color: thing.material && thing.material.color }, zcf.defaults);
-		if (thing._fur && oz && oz.length && oz.layers == thing._fur.layers && oz.map == thing._fur.map)
+		if (thing._fur && oz && oz.length && oz.layers == thing._fur.layers && oz.map == thing._fur.map && thing._fur.mesh.parent == thring)
 			return zcf._update(thing._fur, oz);
 		zcf.shed(thing);
 		if (!oz || !oz.length || !thring || !thring.isMesh) return; // (eg an FBX model's a group)
@@ -177,6 +182,7 @@ zero.core.fur = {
 			furLayers: { value: oz.layers },
 			furComb: { value: 0 },
 			furRoot: { value: 0 },
+			furSparse: { value: 0 },
 			furDroop: { value: 0 },
 			furFar: { value: 0 },
 			furPart: { value: new THREE.Vector3() },
@@ -200,6 +206,7 @@ zero.core.fur = {
 		f.uniforms.furDensity.value = oz.density;
 		f.uniforms.furComb.value = oz.comb;
 		f.uniforms.furRoot.value = oz.root;
+		f.uniforms.furSparse.value = oz.sparse ? 1 : 0;
 		f.uniforms.furDroop.value = oz.droop;
 		f.uniforms.furPart.value.set(...oz.part);
 		f.uniforms.furBare.value.set(...(oz.bare || [0, 0, 0, 0]));

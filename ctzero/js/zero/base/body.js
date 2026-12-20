@@ -121,6 +121,20 @@ zero.base.body.hair = {
             flex: Math.PI / 32
         }
     },
+    crewcut: { // (fur, on just the scalp - see zero.core.Hair)
+        noTick: true,
+        density: 0,
+        overgrow: true,
+        fur: {
+            map: "/maps/one/crewcut.png",
+            length: 1.3,
+            density: 420,
+            color: 0x5a3d25,
+            root: 0.55,
+            comb: 0.25, // (stands up)
+            droop: 0
+        }
+    },
     eighties: {
         strand: {
             kink: Math.PI / 2,
@@ -206,7 +220,51 @@ zero.base.body.hair = {
     }
 };
 
+// (these grow as fur, on patches of the face: see zero.core.Hair)
+zero.base.body.shaven = (map, fur) => ({
+    noTick: true,
+    density: 0,
+    overgrow: true,
+    fur: Object.assign({
+        map: "/maps/one/" + map + ".png",
+        length: 0.9,
+        density: 420,
+        color: 0x5a3d25,
+        root: 0.5,
+        comb: 0.8,
+        droop: 0.8
+    }, fur)
+});
+
 zero.base.body.beard = {
+    scruff: zero.base.body.shaven("beard", { length: 0.25, sparse: true, comb: 0.5 }), // (a few days' worth)
+    mustache: zero.base.body.shaven("mustache"),
+    handlebar: Object.assign(zero.base.body.shaven("mustache"), { // (with waxed tips, curling up)
+        noTick: false,
+        density: 1,
+        position: [0, 1.15, 10.1],
+        strand: {
+            hard: true,
+            nograv: true,
+            wiggle: 60,
+            flex: 0.01,
+            segments: 11,
+            length: 0.36,
+            yoff: 0,
+            taper: [0.92, 0.92, 0.92],
+            geokind: "sphereGeometry",
+            sphereSegs: 10
+        },
+        strands: [-1, 1].map(side => ({
+            position: [side * 1.9, 0, 0],
+            rotation: [0, 0, -side * (Math.PI / 2 + 0.45)], // (out, and a bit down - then up and around)
+            curl: [0, side * 0.36]
+        }))
+    }),
+    goatee: zero.base.body.shaven("goatee"),
+    muttonchops: zero.base.body.shaven("muttonchops", { length: 1.3 }),
+    fullbeard: zero.base.body.shaven("beard", { length: 1.3 }),
+    longbeard: zero.base.body.shaven("beard", { length: 4, density: 260, comb: 1, droop: 0.9, layers: 32 }),
     santa: {
         strand: {
             taper: [1.1, 0.9, 1.1]
