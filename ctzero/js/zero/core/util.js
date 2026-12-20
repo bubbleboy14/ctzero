@@ -975,6 +975,8 @@ zero.core.util.Loader = CT.Class({
 		return this.loaders[kind];
 	},
 	load: function(kind, stripset, cb) {
+		if (kind == "JSONLoader")
+			return this.loader(kind).load(stripset, (geo, mats, json) => cb(this.unturn(geo), mats, json));
 		if (!this.share(kind))
 			return this.loader(kind).load(stripset, cb);
 		this.log("load", stripset);
@@ -985,6 +987,21 @@ zero.core.util.Loader = CT.Class({
 			this.loader(kind).load(stripset, mod => this.loaded(stripset, mod));
 		}
 		this.cbs[stripset].push(cb);
+	},
+	// our json models' normals are all turned a quarter from their vertices (exported z-up, the vertices
+	// y-up) - so everything was lit from the wrong side (eg a forehead, as if it faced the ceiling). this
+	// turns them back - if that's closer to the way their faces actually point (so one that's right stays)
+	unturn: function(geo) {
+		var asis = 0, turned = 0, norms = new Set(), f, n; // (a set: a quad's two faces share some)
+		for (f of geo.faces || [])
+			for (n of f.vertexNormals) {
+				norms.add(n);
+				asis += n.dot(f.normal);
+				turned += n.x * f.normal.x - n.z * f.normal.y + n.y * f.normal.z;
+			}
+		if (turned > asis)
+			norms.forEach(n => n.set(n.x, -n.z, n.y));
+		return geo;
 	},
 	loaded: function(stripset, mod) {
 		this.log("loaded", stripset);

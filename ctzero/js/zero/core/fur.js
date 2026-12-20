@@ -82,21 +82,6 @@ zero.core.fur = {
 				+ shader.fragmentShader.replace("#include <map_fragment>", zcf._cut);
 		};
 	},
-	// which way's out, from the mesh itself - as a model file's normals can't be counted on for it (eg
-	// head.js's are turned a quarter: y and z swapped). a Geometry's, a corner at a time - as three buffers it
-	_normals: function(geo) {
-		var sums = geo.vertices.map(() => new THREE.Vector3()), ab = new THREE.Vector3(),
-			ac = new THREE.Vector3(), vz = geo.vertices, out = [], f, i;
-		for (f of geo.faces) {
-			ab.subVectors(vz[f.b], vz[f.a]).cross(ac.subVectors(vz[f.c], vz[f.a]));
-			[f.a, f.b, f.c].forEach(i => sums[i].add(ab)); // (so bigger faces count for more)
-		}
-		sums.forEach(n => n.normalize());
-		for (f of geo.faces)
-			for (i of [f.a, f.b, f.c])
-				out.push(sums[i].x, sums[i].y, sums[i].z);
-		return new THREE.BufferAttribute(new Float32Array(out), 3);
-	},
 	_geometry: function(thring, layers) {
 		var geo = thring.geometry, furg = new THREE.InstancedBufferGeometry(), a;
 		if (geo.isGeometry) { // (what the renderer makes of it, and keeps up to date - if it hasn't yet)
@@ -105,7 +90,6 @@ zero.core.fur = {
 		}
 		for (a of ["position", "normal", "uv", "skinIndex", "skinWeight"])
 			furg.addAttribute(a, geo.attributes[a]);
-		thring.geometry.isGeometry && furg.addAttribute("normal", zero.core.fur._normals(thring.geometry));
 		geo.index && furg.setIndex(geo.index);
 		furg.addAttribute("furLayer", new THREE.InstancedBufferAttribute(
 			new Float32Array(layers).map((v, i) => i), 1));
