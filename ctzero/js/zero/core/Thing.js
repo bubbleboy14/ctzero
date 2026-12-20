@@ -751,6 +751,8 @@ zero.core.Thing = CT.Class({
 	setGeometry: function(geometry, materials, json) {
 		var oz = this.opts, thiz = this, cfg = core.config.ctzero;
 		this.geojson = json;
+		this._remapped = false;
+		oz.uvmap && this.remap(oz.uvmap, geometry);
 		if (this.thring) {
 			zero.core.fur.shed(this);
 			this.thring.geometry.dispose();
@@ -778,6 +780,31 @@ zero.core.Thing = CT.Class({
 			p.opts.overgrow && zero.core.fur.grow(p);
 		this.place();
 		this.assemble();
+	},
+	// which of a model's uv maps it uses: one of its file's uvmaps (eg the body's "default" - see harness/uv/unwrap.py:
+	// { uvs: [u, v, ...], faces: [a uv's index per corner, 4 to a face] }) - or (null, "legacy") the one it came with
+	remap: function(name, geometry) {
+		var geo = geometry || (this.thring && this.thring.geometry), map = ((this.geojson || {}).uvmaps || {})[name],
+			uv, faces, i, j, at, buff;
+		this.opts.uvmap = name;
+		if (!geo || !geo.isGeometry) return;
+		geo._legacyUvs = geo._legacyUvs || geo.faceVertexUvs[0];
+		this._remapped = !!map && map.faces.length * 2 == geo.faces.length * 4;
+		if (this._remapped) {
+			uv = k => new THREE.Vector2(map.uvs[map.faces[k] * 2], map.uvs[map.faces[k] * 2 + 1]);
+			faces = [];
+			for (i = 0; i < map.faces.length; i += 4) // (cut in two, as the loader does)
+				faces.push([uv(i), uv(i + 1), uv(i + 3)], [uv(i + 1), uv(i + 2), uv(i + 3)]);
+			geo.faceVertexUvs[0] = faces;
+		} else
+			geo.faceVertexUvs[0] = geo._legacyUvs;
+		buff = geo._bufferGeometry && geo._bufferGeometry.attributes.uv;
+		if (!buff) return; // (not drawn yet)
+		at = 0;
+		for (i of geo.faceVertexUvs[0])
+			for (j of i)
+				buff.setXY(at++, j.x, j.y);
+		buff.needsUpdate = true;
 	},
 	adjust: function(property, dimension, value, additive, thring) {
 		if (additive)
@@ -1165,7 +1192,7 @@ zero.core.Thing = CT.Class({
 				this.material = oz.matinstance;
 			else {
 				if (oz.vstrip) this._vstrip(oz.vstrip);
-				if (oz.texture || oz.video) {
+				if ((oz.texture || oz.video) && !(oz.uvmap && oz.outfit)) { // (else, it's dressed: see zero.core.outfit)
 					map = oz.texture ? zcu.texture(oz.texture)
 						: zcu.videoTexture(oz.video.item || oz.video, this);
 					this.repOff(map);

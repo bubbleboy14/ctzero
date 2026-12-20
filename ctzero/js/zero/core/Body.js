@@ -42,6 +42,21 @@ zero.core.Body = CT.Class({
 		this._.setFlippers();
 		this._.setGrowers();
 		this._.setBounds();
+		this.wear();
+	},
+	// (re)dresses it: opts.outfit (see zero.core.outfit), or a new one
+	wear: function(outfit) {
+		if (outfit !== undefined)
+			this.opts.outfit = outfit;
+		zero.core.outfit.wear(this);
+	},
+	setUvmap: function(name) {
+		this.remap(name);
+		zero.core.fur.shed(this);
+		this.wear();
+	},
+	furOpts: function(oz) {
+		return zero.core.outfit.fur(this, oz);
 	},
 	setFriction: function(grippy, vertical) {
 		var s = this.springs;
@@ -408,6 +423,7 @@ zero.core.Body = CT.Class({
 		delete this.bagged[area][side];
 	},
 	onremove: function() {
+		zero.core.outfit.off(this);
 		this.ungear(); // anything else???
 	},
 	setBob: function(rebob) {

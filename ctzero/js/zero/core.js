@@ -33,6 +33,7 @@ CT.require("zero.core.phonemes");
 CT.require("zero.core.shaders");
 CT.require("zero.core.morphs");
 CT.require("zero.core.fur");
+CT.require("zero.core.outfit");
 CT.require("zero.core.audio");
 CT.require("zero.core.auto");
 CT.require("zero.core.knocker");

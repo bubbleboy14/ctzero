@@ -8,7 +8,7 @@
 //   length: of the longest strands, in world units (the map scales it down)
 //   density: strands across the whole uv map, side to side - or on a plain shape, per unit
 //   color: at mid-strand (darker at the roots, lighter at the tips) - a plain shape's: its material's
-//   map: where fur grows, over the thing's uvs - black for bare, up to white for full length (null: all over)
+//   map: where fur grows, over the thing's uvs (a path, or a texture) - black for bare, up to white for full length (null: all over)
 //   bare: [x, y, z, radius] - a spot (in the mesh's own space) it's short around (eg an animal's eyes)
 //   root: how bright strands are at their roots, next to color (low: deeper - but a white coat looks gray)
 //   comb: how far strands lean, over standing straight up (0) - past 1, they lie down flatter, and reach
@@ -179,6 +179,8 @@ zero.core.fur = {
 			skinned = thring && thring.isSkinnedMesh;
 		if (oz && on != thing && thing.opts.material && "color" in thing.opts.material)
 			oz = CT.merge({ color: thing.opts.material.color }, oz);
+		if (oz && on.furOpts) // (eg a body: not under its clothes)
+			oz = on.furOpts(oz);
 		if (oz)
 			oz = skinned ? CT.merge(oz, zcf.defaults)
 				: CT.merge(oz, zcf.shape, { color: thing.material && thing.material.color }, zcf.defaults);
@@ -186,7 +188,7 @@ zero.core.fur = {
 			return zcf._update(thing._fur, oz);
 		zcf.shed(thing);
 		if (!oz || !oz.length || !thring || !thring.isMesh) return; // (eg an FBX model's a group)
-		map = oz.map ? zero.core.util.scuffMap(oz.map) : zcf._allOver();
+		map = oz.map ? (oz.map.isTexture ? oz.map : zero.core.util.scuffMap(oz.map)) : zcf._allOver();
 		map.minFilter = THREE.LinearFilter; // (no mipmaps: where a morph's stretched the skin, they'd smear its edges)
 		uz = {
 			furMap: { value: map }, // (cached, updated on load)
