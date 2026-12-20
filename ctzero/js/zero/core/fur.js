@@ -11,7 +11,9 @@
 //   map: where fur grows, over the thing's uvs - black for bare, up to white for full length (null: all over)
 //   bare: [x, y, z, radius] - a spot (in the mesh's own space) it's short around (eg an animal's eyes)
 //   root: how bright strands are at their roots, next to color (low: deeper - but a white coat looks gray)
-//   comb: how far strands lean, over standing straight up (0)
+//   comb: how far strands lean, over standing straight up (0) - past 1, they lie down flatter, and reach
+//     further: long, straight hair (about 2.3: sleek)
+//   curl: ringlets, this wide (in strands - 0 for straight)
 //   part: the point (in the mesh's own space) they're combed away from - eg a nose
 //   droop: how much the lean is downward, over away from the part
 //   lift: how far off the skin it starts (0: right on it - eg to just color part of a thing: a devil's horns)
@@ -28,6 +30,7 @@ zero.core.fur = {
 		comb: 0.8,
 		part: [0, 13.5, 9],
 		droop: 0.4,
+		curl: 0,
 		layers: 20,
 		least: 5, // (layers, far off)
 		near: 60,
@@ -77,6 +80,7 @@ zero.core.fur = {
 		"uniform float furFar;",
 		"uniform float furRoot;",
 		"uniform float furSparse;",
+		"uniform float furCurl;",
 		"varying vec2 vFurUv;",
 		"varying vec3 vFurPos;",
 		"varying vec3 vFurNorm;",
@@ -96,6 +100,10 @@ zero.core.fur = {
 		"#else",
 		"	vec2 furG = vFurUv * furDensity;",
 		"#endif",
+		"if (furCurl > 0.0) {", // (neighbors wind together: the phase drifts over the skin)
+		"	float furA = vFurH * 8.0 + 2.0 * sin(vFurUv.x * 37.0) + 2.0 * cos(vFurUv.y * 31.0 + vFurUv.x * 13.0);",
+		"	furG += furCurl * vFurH * vec2(sin(furA), cos(furA));",
+		"}",
 		"vec2 furCell = floor(furG);",
 		"float furR = furRand(furCell), furGrows = texture2D(furMap, vFurUv).r;",
 		"if (furGrows < 0.03 + 0.15 * furR) discard;", // (so it thins out at the edges)
@@ -190,6 +198,7 @@ zero.core.fur = {
 			furRoot: { value: 0 },
 			furSparse: { value: 0 },
 			furDroop: { value: 0 },
+			furCurl: { value: 0 },
 			furFar: { value: 0 },
 			furPart: { value: new THREE.Vector3() },
 			furBare: { value: new THREE.Vector4() }
@@ -217,6 +226,7 @@ zero.core.fur = {
 		f.uniforms.furRoot.value = oz.root;
 		f.uniforms.furSparse.value = oz.sparse ? 1 : 0;
 		f.uniforms.furDroop.value = oz.droop;
+		f.uniforms.furCurl.value = oz.curl;
 		f.uniforms.furPart.value.set(...oz.part);
 		f.uniforms.furBare.value.set(...(oz.bare || [0, 0, 0, 0]));
 		f.mesh.material.color.set(oz.color);

@@ -24,7 +24,8 @@ zero.core.Fidgeter = CT.Class({
 	// gesture (but sitting - or just stood back up)
 	fidgetable: function() {
 		const per = this.person, bod = per.body, ag = per.activeGesture;
-		return !!bod && !bod.removed && per.opts.fidgety !== false && !per.activeDance && !bod.moving
+		return !!bod && !!bod.torso && !bod.removed && // (torso: it's assembled)
+			 per.opts.fidgety !== false && !per.activeDance && !bod.moving
 			&& !per.running && !bod.riding && !bod.lying && !bod.crawling
 			&& (!ag || ag == "sit" || ag == "upright");
 	},

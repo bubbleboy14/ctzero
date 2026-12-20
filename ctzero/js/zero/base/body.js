@@ -150,6 +150,56 @@ zero.base.body.hair = {
             layers: 36
         }
     },
+    longhair: { // (likewise - long and straight, swept back off the face, and three furry locks of it down the back)
+        density: 1,
+        overgrow: true,
+        position: [0, 3.5, -2.6],
+        strand: {
+            hard: true,
+            nograv: true,
+            wiggle: 60,
+            flex: 0.02,
+            segments: 7,
+            length: 2.2,
+            yoff: 0,
+            taper: [0.95, 0.97, 0.92],
+            geokind: "sphereGeometry",
+            sphereSegs: 10,
+            fur: { length: 1.3, density: 3, root: 0.6, part: [0, -100, 0], droop: 0, comb: 1.4, layers: 10 }
+        },
+        strands: [-1, 0, 1].map(side => ({
+            position: [side * 3, 0, side ? 0.7 : 0],
+            rotation: [Math.PI + 0.12, 0, side * -0.06] // (hanging, a bit away from the neck)
+        })),
+        fur: {
+            map: "/maps/one/longhair.png",
+            length: 3.4,
+            density: 260,
+            color: 0xe0c98a,
+            root: 0.6,
+            comb: 2.3, // (lying down)
+            part: [0, 21, 10],
+            droop: 0.6,
+            layers: 44
+        }
+    },
+    mop: { // (likewise - short, thick and curly)
+        noTick: true,
+        density: 0,
+        overgrow: true,
+        fur: {
+            map: "/maps/one/mop.png",
+            length: 2.8,
+            density: 120,
+            curl: 1.8,
+            color: 0x5a3519,
+            root: 0.45,
+            comb: 0.7,
+            part: [0, 25, 3],
+            droop: 0.35,
+            layers: 28
+        }
+    },
     eighties: {
         strand: {
             kink: Math.PI / 2,
@@ -304,6 +354,32 @@ zero.base.body.beard = {
     muttonchops: zero.base.body.shaven("muttonchops", { length: 1.3 }),
     fullbeard: zero.base.body.shaven("beard", { length: 1.3 }),
     longbeard: zero.base.body.shaven("beard", { length: 4, density: 260, comb: 1, droop: 0.9, layers: 32 }),
+    dwarven: Object.assign(zero.base.body.shaven("beard", { length: 5, density: 240, comb: 1, droop: 0.9, layers: 36 }), {
+        noTick: false, // (a great bush of it, with a pair of braids, bound in brass)
+        density: 1,
+        position: [0, -3.4, 10],
+        strand: {
+            wiggle: 60,
+            flex: 0.03,
+            nograv: true,
+            segments: 6,
+            length: 1.05,
+            yoff: 0,
+            taper: [0.93, 0.96, 0.93],
+            geokind: "sphereGeometry",
+            sphereSegs: 10,
+            tip: {
+                torusGeometry: [1.15, 0.4, 8, 16],
+                position: [0, 0.6, 0],
+                rotation: [Math.PI / 2, 0, 0],
+                material: { color: 0xc9a23a, shininess: 120 }
+            }
+        },
+        strands: [-1, 1].map(side => ({
+            position: [side * 2.1, 0, 0],
+            rotation: [Math.PI - 0.25, 0, side * 0.12] // (hanging, out over the chest)
+        }))
+    }),
     santa: {
         strand: {
             taper: [1.1, 0.9, 1.1]

@@ -672,6 +672,56 @@ zero.base.clothes.head = { // hats
 			scale: [2, 10, 2]
 		}]
 	},
+	dwarfhelm: { // an iron dome, bound in brass, with a nose guard
+		halfSphere: 1,
+		sphereSegs: 24,
+		position: [0, 8.4, 1.8],
+		scale: [8, 8.1, 8.9],
+		material: { color: 0x5a5e62, shininess: 50, specular: 0x666666, side: THREE.DoubleSide },
+		parts: [{
+			name: "rim",
+			torusGeometry: [1, 0.07, 8, 36],
+			rotation: [Math.PI / 2, 0, 0],
+			material: { color: 0xb08a35, shininess: 90 }
+		}, {
+			name: "ridge", // (front to back)
+			torusGeometry: [1, 0.05, 8, 24, Math.PI],
+			rotation: [0, Math.PI / 2, 0],
+			material: { color: 0xb08a35, shininess: 90 }
+		}, {
+			name: "band", // (side to side)
+			torusGeometry: [1, 0.05, 8, 24, Math.PI],
+			material: { color: 0xb08a35, shininess: 90 }
+		}, {
+			name: "knob",
+			sphereGeometry: 0.13,
+			position: [0, 1.06, 0],
+			material: { color: 0xb08a35, shininess: 90 }
+		}, {
+			name: "noseguard",
+			boxGeometry: [0.17, 0.5, 0.07],
+			position: [0, -0.22, 1.04],
+			material: { color: 0x5a5e62, shininess: 50, specular: 0x666666 }
+		}]
+	},
+	circlet: { // an elf's: a fine silver band, dipping at the brow to a green stone
+		position: [0, 9.4, 2],
+		rotation: [0.12, 0, 0],
+		parts: [{
+			name: "band",
+			torusGeometry: [1, 0.028, 8, 48],
+			rotation: [Math.PI / 2, 0, 0],
+			position: [0, 0, -0.5],
+			scale: [7.7, 8.7, 7],
+			material: { color: 0xd8dde2, shininess: 120, specular: 0xffffff }
+		}, {
+			name: "stone",
+			octahedronGeometry: true,
+			position: [0, -0.5, 8],
+			scale: [0.6, 1, 0.4],
+			material: { color: 0x1fa866, shininess: 140, specular: 0xffffff }
+		}]
+	},
 	octahedron: {
 		octahedronGeometry: true,
 		position: [0, 15, 0],

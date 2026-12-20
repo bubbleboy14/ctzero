@@ -36,7 +36,7 @@ zero.core.Strand = CT.Class({
 			parts.push(seg);
 			parts = seg.parts = [];
 		}
-		oz.tip && parts.push(CT.merge({ name: "tip", matinstance: oz.matinstance }, oz.tip)); // (eg a devil tail's)
+		oz.tip && parts.push(CT.merge({ name: "tip" }, oz.tip, !oz.tip.material && { matinstance: oz.matinstance })); // (eg a devil tail's - in the strand's color, unless it's got a material)
 	},
 	assembled: function() {
 		var i, part = this;

@@ -327,6 +327,94 @@ zero.base.items = {
 			material: { color: "#8b8577", shininess: 80, specular: "#aaaaaa" }
 		}]
 	},
+	longbow: { // an elf's: a slender bow, upright at the side, its string toward the back
+		cylinderGeometry: [0.9, 0.9, 7, 10], // (the grip)
+		rotation: [0.06, 0, 0],
+		position: [0, -7, 3],
+		material: { color: "#3b2a1c", shininess: 30 },
+		parts: [{
+			name: "limbs",
+			torusGeometry: [44, 0.55, 8, 40, 1.9],
+			position: [0, 0, -44],
+			rotation: [0, -P2, -0.95], // (an arc about its middle, bulging forward)
+			material: { color: "#8a6236", shininess: 70 }
+		}, {
+			name: "string",
+			cylinderGeometry: [0.1, 0.1, 71.6, 5],
+			position: [0, 0, -18.4],
+			material: { color: "#e8e4d8" }
+		}]
+	},
+	warhammer: { // a dwarf's: a stout shaft, a great square head, bound in brass
+		cylinderGeometry: [1.1, 1.2, 58, 8],
+		rotation: [0.06, 0, 0],
+		position: [0, 8, 3],
+		material: { color: "#4a2f1a", shininess: 20 },
+		parts: [{
+			name: "head",
+			position: [0, 27, 0],
+			parts: [{
+				name: "block",
+				boxGeometry: [7, 7.5, 13],
+				material: { color: "#6d7276", shininess: 70, specular: "#999999" }
+			}].concat([-1, 1].map(s => ({
+				name: "band" + s,
+				boxGeometry: [7.6, 8.1, 1.8],
+				position: [0, 0, s * 5],
+				material: { color: "#b08a35", shininess: 90 }
+			})), [{
+				name: "cap",
+				coneGeometry: 1.6,
+				geomult: 2,
+				position: [0, 5.2, 0],
+				material: { color: "#b08a35", shininess: 90 }
+			}])
+		}, {
+			name: "pommel",
+			sphereGeometry: 1.8,
+			position: [0, -29, 0],
+			material: { color: "#b08a35", shininess: 90 }
+		}]
+	},
+	club: { // a troll's: most of a small tree, knots and all
+		cylinderGeometry: [4.6, 1.5, 62, 10],
+		rotation: [0.12, 0, 0],
+		position: [0, 12, 4],
+		material: { color: "#5b4028", shininess: 5 },
+		parts: [{
+			name: "end",
+			sphereGeometry: 4.6,
+			position: [0, 31, 0],
+			scale: [1, 0.5, 1],
+			material: { color: "#6b4d31", shininess: 5 }
+		}].concat([[0.4, 24], [2.3, 17], [4, 27], [5.2, 12], [1.4, 8]].map(([a, h], i) => ({
+			name: "knot" + i,
+			sphereGeometry: 1.6,
+			position: [Math.cos(a) * (2.6 + h * 0.05), h, Math.sin(a) * (2.6 + h * 0.05)],
+			material: { color: "#4a3320", shininess: 5 }
+		})))
+	},
+	fryingpan: { // a hobbit's: cast iron, always ready (out in front of the fist)
+		cylinderGeometry: [0.7, 0.9, 14, 8],
+		rotation: [P2, 0, 0],
+		position: [0, -7, 6],
+		material: { color: "#222426", shininess: 40 },
+		parts: [{
+			name: "head",
+			position: [0, 13.5, 0],
+			rotation: [P2, 0, 0], // (level)
+			parts: [{
+				name: "base",
+				cylinderGeometry: [7, 6.4, 0.5, 28],
+				material: { color: "#1b1d1f", shininess: 60 }
+			}, {
+				name: "side",
+				cylinderGeometry: [6.4, 7.6, 2.4, 28, 1, true],
+				position: [0, -1.2, 0],
+				material: { color: "#26292b", shininess: 60, side: THREE.DoubleSide }
+			}]
+		}]
+	},
 	wrench: { // a combination wrench: chrome, open jaws at the head end (forward - local y, out of
 		// the hand), a box end at the back - thrust it into a leaky appliance and the leak's fixed
 		// (see Item.wrench()). on a shelf, it lies flat on the board (see zero.core.Tool)
