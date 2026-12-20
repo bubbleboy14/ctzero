@@ -24,7 +24,9 @@ zero.core.Thing = CT.Class({
 			if (this.opts.autoplay)
 				this.playPause();
 			this.onready && this.onready();
-			for (cb of _.readycbs)
+			// (each just once: a room's built() again whenever something's added to it - eg a puddle, a
+			// light: see Room.assembled() - which built, eg, a trash pile's flies all over again)
+			for (cb of _.readycbs.splice(0))
 				cb();
 		},
 		setd: function(dim, springs, positioners, pos) {
