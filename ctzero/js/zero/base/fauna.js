@@ -1,3 +1,4 @@
+// fur: its coat (see zero.core.fur) - length, density, etc - on every part (shorter on legs, ears, face)
 zero.base.fauna = {
 	moth: {
 		bob: 5,
@@ -62,6 +63,7 @@ zero.base.fauna = {
 		scale: [0.5, 0.5, 0.5]
 	},
 	bat: {
+		fur: { length: 0.8 },
 		bob: 2,
 		heft: 6,
 		wings: 2,
@@ -144,6 +146,7 @@ zero.base.fauna = {
 		scale: [2, 1, 3]
 	},
 	rat: {
+		fur: { length: 0.8 },
 		eye: "yellow",
 		body: "gray",
 		legs: 2,
@@ -156,6 +159,7 @@ zero.base.fauna = {
 		scale: [1, 1, 2]
 	},
 	cat: {
+		fur: { length: 1.5 },
 		eye: "green",
 		body: "orange",
 		legs: 2,
@@ -168,6 +172,7 @@ zero.base.fauna = {
 		tailStyle: "cat"
 	},
 	dog: {
+		fur: { length: 2 },
 		eye: "brown",
 		body: "gray",
 		legs: 2,
@@ -179,6 +184,7 @@ zero.base.fauna = {
 		tailStyle: "dog"
 	},
 	horse: {
+		fur: { length: 0.7, density: 1.5 },
 		body: "black",
 		bob: 20,
 		legs: 2,
@@ -197,6 +203,7 @@ zero.base.fauna = {
 		hairStyle: "mohawk"
 	},
 	cow: {
+		fur: { length: 1, density: 1.5 },
 		bob: 10,
 		legs: 2,
 		heft: 20,
@@ -210,6 +217,7 @@ zero.base.fauna = {
 		legShift: true
 	},
 	sheep: {
+		fur: { length: 3, density: 1.8, comb: 0.5, root: 0.75 },
 		body: "white",
 		tail: "black",
 		ear: "black",
@@ -243,6 +251,7 @@ zero.base.fauna = {
 		legShift: true
 	},
 	bunny: {
+		fur: { length: 2, root: 0.75 },
 		body: "white",
 		eye: "pink",
 		bob: 20,

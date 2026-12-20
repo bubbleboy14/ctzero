@@ -18,6 +18,7 @@ zero.core.Strand = CT.Class({
 			veldamp: oz.veldamp,
 			scale: oz.taper,
 			matinstance: oz.matinstance,
+			fur: oz.fur,
 			mass: oz.segments - index
 		};
 		if (oz.geokind == "sphereGeometry") {

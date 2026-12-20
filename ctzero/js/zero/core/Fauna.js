@@ -183,6 +183,13 @@ zero.core.Fauna = CT.Class({
 			}
 		}
 	},
+	// opts.fur (see zero.core.fur): the coat on its body - each part's is that, but for its own differences
+	// (opts). along: combed out along a limb (or ear, tail), not back
+	coat: function(opts, along, shorter) {
+		var fur = this.opts.fur;
+		return fur && CT.merge(opts, along && { part: [0, -100, 0], droop: 0 },
+			shorter && { length: fur.length * shorter }, fur);
+	},
 	preassemble: function() {
 		var oz = this.opts, pz = oz.parts, tbase,
 			i, soz, bmat = this.materials.body;
@@ -195,6 +202,7 @@ zero.core.Fauna = CT.Class({
 				matinstance: this.materials.head,
 				position: [0, oz.headY, 0],
 				sphereGeometry: oz.heft,
+				fur: this.coat({ bare: [0, -oz.heft / 5, oz.heft, oz.heft * 0.8] }), // (its face)
 				scale: [oz.headScale, oz.headScale, oz.headScale]
 			});
 		}
@@ -206,6 +214,7 @@ zero.core.Fauna = CT.Class({
 				kind: "segment",
 				animal: this,
 				matinstance: bmat,
+				fur: this.coat(),
 				sphereGeometry: oz.heft,
 				position: [0, 0, -oz.heft],
 				scale: [oz.taper, oz.taper, oz.taper]
@@ -222,6 +231,8 @@ zero.core.Fauna = CT.Class({
 				matinstance: this.materials.tail,
 				position: [0, oz.tailX, -oz.tailZ],
 				rotation: [oz.tailXR, 0, 0]
+			}, oz.fur && !(tbase.strand.girth < 1) && { // (not a tail that's hairs already - eg a horse's)
+				strand: CT.merge({ fur: this.coat(null, true, 0.7) }, tbase.strand)
 			}, tbase));
 		}
 	},
@@ -375,6 +386,7 @@ zero.core.Fauna.Leg = CT.Class({
 				name: "bone" + i,
 				kind: "bone",
 				matinstance: mat,
+				fur: ani.coat(null, true, 0.4),
 				rotation: [0, 0, i],
 				position: [-3 * size, 6 * size, 0],
 				scale: [aoz.taper, aoz.taper, aoz.taper],
@@ -418,7 +430,8 @@ zero.core.Fauna.Head = CT.Class({
 				coneGeometry: earSize,
 				position: [earX, h, 0],
 				rotation: [0, 0, i - 0.5],
-				matinstance: animal.materials.ear
+				matinstance: animal.materials.ear,
+				fur: animal.coat(null, true, 0.3)
 			});
 			earX *= -1;
 		}

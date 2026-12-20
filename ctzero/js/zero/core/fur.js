@@ -1,14 +1,16 @@
-// fur (opts.fur, on a skinned thing with a stripset - eg a head): shells - the thing's own mesh, drawn
+// fur (opts.fur, on a head - or any plain shape: eg the spheres and such animals are made of): shells - the thing's own mesh, drawn
 // over and over, each layer puffed out a bit further along its normals and cut down to scattered dots
 // (the strands' cross-sections), which line up from layer to layer. the layers are one instanced mesh,
 // sharing the thing's buffers and skeleton - so fur follows its bones and morphs (static or moving)
 // for free. (patches a regular lit material - onBeforeCompile, as zero.core.util.scuff() does)
 //
-// opts (true for the defaults):
+// opts (true for the defaults - a plain shape's differ some: see shape):
 //   length: of the longest strands, in world units (the map scales it down)
-//   density: strands across the whole uv map, side to side
-//   color: at mid-strand (darker at the roots, lighter at the tips)
-//   map: where fur grows, over the thing's uvs - black for bare, up to white for full length
+//   density: strands across the whole uv map, side to side - or on a plain shape, per unit
+//   color: at mid-strand (darker at the roots, lighter at the tips) - a plain shape's: its material's
+//   map: where fur grows, over the thing's uvs - black for bare, up to white for full length (null: all over)
+//   bare: [x, y, z, radius] - a spot (in the mesh's own space) it's short around (eg an animal's eyes)
+//   root: how bright strands are at their roots, next to color (low: deeper - but a white coat looks gray)
 //   comb: how far strands lean, over standing straight up (0)
 //   part: the point (in the mesh's own space) they're combed away from - eg a nose
 //   droop: how much the lean is downward, over away from the part
@@ -19,6 +21,7 @@ zero.core.fur = {
 		density: 300,
 		color: 0xb5793f,
 		map: "/maps/one/headfur.png",
+		root: 0.4,
 		comb: 0.8,
 		part: [0, 13.5, 9],
 		droop: 0.4,
@@ -26,6 +29,15 @@ zero.core.fur = {
 		least: 5, // (layers, far off)
 		near: 60,
 		far: 500
+	},
+	shape: { // (what's different for a plain shape)
+		map: null,
+		density: 2,
+		part: [0, 0, 100], // (combed back: z's forward)
+		droop: 0.2,
+		layers: 12, // (an animal's a lot of shapes)
+		least: 3,
+		near: 100
 	},
 	_vert: [
 		"attribute float furLayer;",
@@ -35,14 +47,21 @@ zero.core.fur = {
 		"uniform float furComb;",
 		"uniform float furDroop;",
 		"uniform vec3 furPart;",
+		"uniform vec4 furBare;",
 		"varying vec2 vFurUv;",
+		"varying vec3 vFurPos;",
+		"varying vec3 vFurNorm;",
 		"varying float vFurH;"
 	].join("\n") + "\n",
 	_grow: [ // (before skinning - so it's normal, not objectNormal, which is skinned by now)
 		"#include <begin_vertex>",
 		"vFurUv = uv;",
+		"vFurPos = position;",
+		"vFurNorm = normal;",
 		"vFurH = furLayer / max(furLayers - 1.0, 1.0);", // (0 at the skin, 1 at the tips)
 		"float furL = furLength * vFurH * texture2D(furMap, uv).r;",
+		"if (furBare.w > 0.0)",
+		"	furL *= mix(0.15, 1.0, smoothstep(0.5, 1.2, distance(position, furBare.xyz) / furBare.w));",
 		"vec3 furLean = normalize(position - furPart + vec3(0.0, 0.0, 0.001)) * (1.0 - furDroop)",
 		"	- vec3(0.0, furDroop, 0.0);",
 		"furLean -= normal * dot(furLean, normal);", // (along the skin, never into it)
@@ -52,7 +71,10 @@ zero.core.fur = {
 		"uniform sampler2D furMap;",
 		"uniform float furDensity;",
 		"uniform float furFar;",
+		"uniform float furRoot;",
 		"varying vec2 vFurUv;",
+		"varying vec3 vFurPos;",
+		"varying vec3 vFurNorm;",
 		"varying float vFurH;",
 		"float furRand(vec2 p) {",
 		"	vec3 q = fract(vec3(p.xyx) * 0.1031);",
@@ -62,7 +84,14 @@ zero.core.fur = {
 	].join("\n") + "\n",
 	_cut: [ // (a strand per cell of a grid, each nudged off center, its own length and shade)
 		"#include <map_fragment>",
-		"vec2 furG = vFurUv * furDensity, furCell = floor(furG);",
+		"#ifdef FUR_SHAPE", // (placed by position, on whichever plane it mostly faces: a sphere's uvs pinch)
+		"	vec3 furN = abs(vFurNorm);",
+		"	vec2 furG = ((furN.x > furN.y && furN.x > furN.z) ? vFurPos.zy",
+		"		: ((furN.y > furN.z) ? vFurPos.xz : vFurPos.xy)) * furDensity;",
+		"#else",
+		"	vec2 furG = vFurUv * furDensity;",
+		"#endif",
+		"vec2 furCell = floor(furG);",
 		"float furR = furRand(furCell), furGrows = texture2D(furMap, vFurUv).r;",
 		"if (furGrows < 0.03 + 0.15 * furR) discard;", // (so it thins out at the edges)
 		"vec2 furOff = vec2(furRand(furCell + 17.0), furRand(furCell + 41.0)) - 0.5;",
@@ -70,7 +99,7 @@ zero.core.fur = {
 		// (the bottom layer's solid - an undercoat, so skin doesn't show between strands)
 		"if (vFurH > 0.0 && length(fract(furG) - 0.5 - furOff * 0.3)",
 		"	> mix(0.42, 0.75, furFar) * (1.0 - 0.8 * vFurH / furTop)) discard;",
-		"diffuseColor.rgb *= mix(0.4, 1.25, vFurH) * mix(0.8, 1.15, furRand(furCell + 73.0));"
+		"diffuseColor.rgb *= mix(furRoot, 1.25, vFurH) * mix(0.8, 1.15, furRand(furCell + 73.0));"
 	].join("\n"),
 	_patcher: function(uz) { // (same source for all fur: they share a program)
 		return function(shader) {
@@ -82,6 +111,29 @@ zero.core.fur = {
 				+ shader.fragmentShader.replace("#include <map_fragment>", zcf._cut);
 		};
 	},
+	_allOver: function() { // (a map that's all white)
+		var zcf = zero.core.fur;
+		if (!zcf._white) {
+			zcf._white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+			zcf._white.needsUpdate = true;
+		}
+		return zcf._white;
+	},
+	// a plain shape's normals, smoothed over its edges (eg a box's, a cone's rim) - as at a hard edge,
+	// fur on either side would grow apart, leaving a gap
+	_smooth: function(geo) {
+		var sums = {}, p = geo.attributes.position, n = geo.attributes.normal, keys = [], out = [], i, v;
+		for (i = 0; i < p.count; i++) {
+			keys.push([p.getX(i), p.getY(i), p.getZ(i)].map(c => Math.round(c * 1000)).join());
+			v = sums[keys[i]] = sums[keys[i]] || new THREE.Vector3();
+			v.x += n.getX(i);
+			v.y += n.getY(i);
+			v.z += n.getZ(i);
+		}
+		Object.values(sums).forEach(v => v.normalize());
+		keys.forEach(k => out.push(sums[k].x, sums[k].y, sums[k].z));
+		return new THREE.BufferAttribute(new Float32Array(out), 3);
+	},
 	_geometry: function(thring, layers) {
 		var geo = thring.geometry, furg = new THREE.InstancedBufferGeometry(), a;
 		if (geo.isGeometry) { // (what the renderer makes of it, and keeps up to date - if it hasn't yet)
@@ -89,7 +141,8 @@ zero.core.fur = {
 			geo = geo._bufferGeometry;
 		}
 		for (a of ["position", "normal", "uv", "skinIndex", "skinWeight"])
-			furg.addAttribute(a, geo.attributes[a]);
+			geo.attributes[a] && furg.addAttribute(a, geo.attributes[a]);
+		thring.isSkinnedMesh || furg.addAttribute("normal", zero.core.fur._smooth(geo));
 		geo.index && furg.setIndex(geo.index);
 		furg.addAttribute("furLayer", new THREE.InstancedBufferAttribute(
 			new Float32Array(layers).map((v, i) => i), 1));
@@ -98,7 +151,7 @@ zero.core.fur = {
 	_lod: function(fur, uz, oz) { // fewer (so, thicker) layers with distance, for whichever camera's drawing
 		var fpos = new THREE.Vector3(), cpos = new THREE.Vector3();
 		return function(renderer, scene, camera) {
-			var dist = fpos.setFromMatrixPosition(fur.skeleton.bones[0].matrixWorld)
+			var dist = fpos.setFromMatrixPosition((fur.isSkinnedMesh ? fur.skeleton.bones[0] : fur).matrixWorld)
 					.distanceTo(cpos.setFromMatrixPosition(camera.matrixWorld)),
 				far = Math.max(0, Math.min(1, (dist - oz.near) / (oz.far - oz.near)));
 			uz.furFar.value = far;
@@ -108,27 +161,33 @@ zero.core.fur = {
 	},
 	// grows (or regrows, or with no length, just sheds) a thing's fur, per its opts.fur
 	grow: function(thing) {
-		var zcf = zero.core.fur, thring = thing.thring, oz = thing.opts.fur, uz, mat, fur;
+		var zcf = zero.core.fur, thring = thing.thring, oz = thing.opts.fur, uz, mat, fur,
+			skinned = thring && thring.isSkinnedMesh;
 		if (oz)
-			oz = CT.merge(oz, zcf.defaults);
+			oz = skinned ? CT.merge(oz, zcf.defaults)
+				: CT.merge(oz, zcf.shape, { color: thing.material && thing.material.color }, zcf.defaults);
 		if (thing._fur && oz && oz.length && oz.layers == thing._fur.layers && oz.map == thing._fur.map)
 			return zcf._update(thing._fur, oz);
 		zcf.shed(thing);
-		if (!oz || !oz.length || !thring || !thring.isSkinnedMesh) return;
+		if (!oz || !oz.length || !thring || !thring.isMesh) return; // (eg an FBX model's a group)
 		uz = {
-			furMap: { value: zero.core.util.scuffMap(oz.map) }, // (cached, updated on load)
+			furMap: { value: oz.map ? zero.core.util.scuffMap(oz.map) : zcf._allOver() }, // (cached, updated on load)
 			furLength: { value: 0 },
 			furDensity: { value: 0 },
 			furLayers: { value: oz.layers },
 			furComb: { value: 0 },
+			furRoot: { value: 0 },
 			furDroop: { value: 0 },
 			furFar: { value: 0 },
-			furPart: { value: new THREE.Vector3() }
+			furPart: { value: new THREE.Vector3() },
+			furBare: { value: new THREE.Vector4() }
 		};
-		mat = new THREE.MeshPhongMaterial({ skinning: true, specular: 0x111111, shininess: 8 });
+		mat = new THREE.MeshPhongMaterial({ skinning: !!skinned, specular: 0x111111, shininess: 8 });
 		mat.onBeforeCompile = zcf._patcher(uz);
-		fur = new THREE.SkinnedMesh(zcf._geometry(thring, oz.layers), mat);
-		fur.bind(thring.skeleton, thring.bindMatrix);
+		if (!skinned)
+			mat.defines = { FUR_SHAPE: "" };
+		fur = new THREE[skinned ? "SkinnedMesh" : "Mesh"](zcf._geometry(thring, oz.layers), mat);
+		skinned && fur.bind(thring.skeleton, thring.bindMatrix);
 		fur.frustumCulled = thring.frustumCulled;
 		fur.receiveShadow = thring.receiveShadow;
 		fur.raycast = function() {}; // (clicks are for the thing itself)
@@ -140,8 +199,10 @@ zero.core.fur = {
 		f.uniforms.furLength.value = oz.length;
 		f.uniforms.furDensity.value = oz.density;
 		f.uniforms.furComb.value = oz.comb;
+		f.uniforms.furRoot.value = oz.root;
 		f.uniforms.furDroop.value = oz.droop;
 		f.uniforms.furPart.value.set(...oz.part);
+		f.uniforms.furBare.value.set(...(oz.bare || [0, 0, 0, 0]));
 		f.mesh.material.color.set(oz.color);
 		f.mesh.onBeforeRender = zero.core.fur._lod(f.mesh, f.uniforms, oz);
 	},
