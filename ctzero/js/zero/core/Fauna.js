@@ -246,6 +246,14 @@ zero.core.Fauna = CT.Class({
 			if (oz[kind + "s"])
 				mats[kind] = randMat(oz[kind]);
 		});
+		if (oz.wings && oz.wingStyle) { // (shaded by vertex, like zero.core.Wings' - quills, veins... - and its style's
+			// material, but in the critter's own color - and over that, opts.wingMaterial)
+			mats.wing = randMat(oz.wing, CT.merge(oz.wingMaterial,
+				zero.core.Wings.styles[oz.wingStyle].material, {
+					vertexColors: THREE.VertexColors,
+					side: THREE.DoubleSide
+				}));
+		}
 		["head", "tail", "leg", "ear"].forEach(function(kind) {
 			mats[kind] = oz[kind] ? randMat(oz[kind]) : mats.body;
 		});
@@ -283,6 +291,9 @@ zero.core.Fauna = CT.Class({
 			limbScale: 1,
 			earFactor: 6,
 			wingSmush: 0.2,
+			wingStyle: null, // (see zero.core.Fauna.Wing)
+			wingSize: 0.6,
+			wingMaterial: null,
 			flapDim: "z"
 		}, this.opts);
 		if (opts.loader == "FBXLoader") {
@@ -363,16 +374,50 @@ zero.core.Fauna.Segment = CT.Class({
 	}
 }, zero.core.Thing);
 
+// a wing: a flat cone - or (opts.wingStyle: one of zero.core.Wings.styles, eg "bird") one of those, all in one piece,
+// out from the body's side. (wingSize: its scale, over limbScale)
 zero.core.Fauna.Wing = CT.Class({
 	CLASSNAME: "zero.core.Fauna.Wing",
 	init: function(opts) {
-		var aoz = opts.animal.opts;
-		this.opts = CT.merge(opts, {
+		var aoz = opts.animal.opts, s;
+		this.opts = CT.merge(opts, aoz.wingStyle ? {
+			geometry: zero.core.Fauna.Wing.geometry(aoz.wingStyle, opts.index ? -1 : 1, aoz.heft * 0.8)
+		} : {
 			coneGeometry: 8,
 			geomult: aoz.wingMult || aoz.limbMult
 		}, this.opts);
+		if (aoz.wingStyle) {
+			s = aoz.limbScale * aoz.wingSize;
+			this.opts.scale = [s, s, s]; // (not smushed - it's flat already)
+		}
 	}
 }, zero.core.Thing);
+
+// a style's wings (each pair's one - the part by the body, with its outer part opened out - all in one piece), turned
+// from how zero.core.Wings draws them (x: out, y: up, z: forward) to how a critter's wing lies (y: out, from the body's
+// side - start, in - its up toward the head, its face up) - for each side (the other's turned around, so its z flips).
+// made once, shared
+zero.core.Fauna.Wing._geos = {};
+zero.core.Fauna.Wing.geometry = function(style, side, start) {
+	var k = [style, side, start].join(), geos = zero.core.Fauna.Wing._geos,
+		shift = (b, at) => ({ // (a part, where it goes)
+			sheet: (nu, nv, f) => b.sheet(nu, nv, (u, v) => { var p = f(u, v); return [p[0] + at[0], p[1] + at[1], p[2] + at[2], p[3]]; }),
+			limb: (p, q, r, r2, shade) => b.limb([p[0] + at[0], p[1] + at[1], p[2] + at[2]], [q[0] + at[0], q[1] + at[1], q[2] + at[2]], r, r2, shade),
+			feather: (x, y, z, ...rest) => b.feather(x + at[0], y + at[1], z + at[2], ...rest)
+		});
+	if (!geos[k]) {
+		geos[k] = zero.core.Wings.geometry(function(b) {
+			zero.core.Wings.styles[style].wings.forEach(function(w) {
+				var at = [0, w.y || 0, w.z || 0];
+				w.build(shift(b, at));
+				w.outer && w.outer.build(shift(b, [at[0] + w.outer.at[0], at[1] + w.outer.at[1], at[2]]));
+			});
+		}, 1);
+		geos[k].applyMatrix(new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, start, 0, side, 0, 0, 0, 0, 0, 1));
+		geos[k].computeVertexNormals();
+	}
+	return geos[k];
+};
 
 zero.core.Fauna.Leg = CT.Class({
 	CLASSNAME: "zero.core.Fauna.Leg",

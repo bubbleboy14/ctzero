@@ -82,6 +82,7 @@ zero.base.body.hair = {
             segments: 3
         }
     },
+    pony: { custom: "custom.one.pony" }, // (ctone's)
     aragorn: {
         density: 8,
         strand: {

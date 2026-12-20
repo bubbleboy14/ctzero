@@ -5,6 +5,9 @@ zero.base.fauna = {
 		wings: 2,
 		headScale: 0.6,
 		flying: true,
+		wingStyle: "bug",
+		wingSize: 0.5,
+		wingMaterial: { opacity: 0.85 }, // (a moth's are dusty, not clear)
 		scale: [0.4, 0.4, 0.4]
 	},
 	fly: { // a housefly: tiny, black, twitchy (eg around a trash pile - see zero.base.clutter.trash)
@@ -17,6 +20,8 @@ zero.base.fauna = {
 		head: "black",
 		eye: "red",
 		wing: "gray",
+		wingStyle: "bug",
+		wingSize: 0.35,
 		leg: "black",
 		scale: [0.15, 0.15, 0.15]
 	},
@@ -37,6 +42,8 @@ zero.base.fauna = {
 		ear: "black",
 		leg: "black",
 		wing: "yellow",
+		wingStyle: "bug",
+		wingSize: 1, // (over its small limbScale)
 		head: "yellow",
 		mouth: "black",
 		scale: [0.3, 0.3, 0.3]
@@ -56,6 +63,8 @@ zero.base.fauna = {
 		eye: "yellow",
 		leg: "black",
 		wing: "black",
+		wingStyle: "bug",
+		wingSize: 0.35,
 		tail: "black",
 		head: "black",
 		mouth: "yellow",
@@ -71,6 +80,7 @@ zero.base.fauna = {
 		body: "black",
 		eye: "yellow",
 		wing: "black",
+		wingStyle: "bat",
 		flying: true,
 		scale: [1, 1, 2]
 	},
@@ -80,6 +90,7 @@ zero.base.fauna = {
 		beakness: 3,
 		body: "blue",
 		wing: "blue",
+		wingStyle: "bird",
 		flying: true
 	},
 	snake: {
@@ -276,6 +287,7 @@ zero.base.fauna = {
 		headScale: 0.4,
 		limbScale: 0.4,
 		hairStyle: "mohawk",
-		tailStyle: "chicken"
+		tailStyle: "chicken",
+		wingStyle: "bird"
 	}
 };
