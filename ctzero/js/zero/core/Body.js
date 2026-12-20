@@ -298,7 +298,7 @@ zero.core.Body = CT.Class({
 				} else if (held)
 					propts.bone = bm[g].arm.wrist; // ad-hoc held item
 				else // side? sub? part?
-					propts.bone = zero.core.util.gear2bone(gdata.kind);
+					propts.bone = zero.core.util.gear2bone(gdata.kind, null, null, null, bm); // (ours: we may not be current yet)
 			}
 			if (!gdata.thing)
 				gdata.thing = held ? "Item" : "Garment";

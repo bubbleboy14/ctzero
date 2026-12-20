@@ -108,6 +108,20 @@ zero.base.clothes = {
 			rotation: [2, 0, 0],
 			scale: [4, 4, 4]
 		},
+		collar: { // a pet's, with a bell
+			torusGeometry: [1, 0.12, 8, 24],
+			position: [0, 1, 0],
+			rotation: [1.8, 0, 0],
+			scale: [5, 5, 5],
+			material: { color: 0xb01020 },
+			parts: [{
+				name: "bell",
+				sphereGeometry: 0.22,
+				sphereSegs: 12,
+				position: [0, 1.25, 0.1],
+				material: { color: 0xe0b030, shininess: 120 }
+			}]
+		},
 		frills: {
 			torusGeometry: [1, 0.6],
 			position: [0, 2, 0],

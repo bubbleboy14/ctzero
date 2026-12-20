@@ -15,7 +15,7 @@ zero.core.morphs = {
 		geo.verticesNeedUpdate = true;
 	},
 	tick: function(thing) {
-		if (zero.core.util.shouldSkip(false, 120)) return;
+		if (!thing._upped && zero.core.util.shouldSkip(false, 120)) return; // (_upped: static morphs still to show - see apply())
 		if (thing.opts.shader)
 			return zero.core.shaders.tick(thing);
 		var geo = thing.thring.geometry, modz = {},

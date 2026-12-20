@@ -122,10 +122,9 @@ zero.core.util = {
 		}
 		return p;
 	},
-	gear2bone: function(kind, side, sub, part) {
-		var zcc = zero.core.current, bone, part,
-			p = zcc.person || Object.values(zcc.people)[0],
-			bm = p.body.bmap, bms = side && bm[side];
+	gear2bone: function(kind, side, sub, part, bmap) { // (bmap: the wearer's - or the current person's)
+		var zcc = zero.core.current, bone,
+			bm = bmap || (zcc.person || Object.values(zcc.people)[0]).body.bmap, bms = side && bm[side];
 		if (kind == "held")
 			bone = bms.arm.wrist;
 		else if (kind.startsWith("worn_")) {
