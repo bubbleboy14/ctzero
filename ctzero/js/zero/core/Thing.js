@@ -752,6 +752,7 @@ zero.core.Thing = CT.Class({
 		var oz = this.opts, thiz = this, cfg = core.config.ctzero;
 		this.geojson = json;
 		if (this.thring) {
+			zero.core.fur.shed(this);
 			this.thring.geometry.dispose();
 			this.thring.parent.remove(this.thring);
 			delete this.thring;
@@ -772,6 +773,7 @@ zero.core.Thing = CT.Class({
 		this.setBone();
 		for (var m in this.opts.mti)
 			this.morphTargetInfluences(m, this.opts.mti[m]);
+		oz.fur && zero.core.fur.grow(this);
 		this.place();
 		this.assemble();
 	},
@@ -830,6 +832,11 @@ zero.core.Thing = CT.Class({
 			vs.height = vs.fheight * Math.ceil(total / vs.width);
 		}
 		opts.repeat = [vs.fwidth / vs.width, vs.fheight / vs.height];
+	},
+	// fopts: whichever of zero.core.fur's opts are changing (eg { length: 0 } to shave it)
+	setFur: function(fopts) {
+		this.opts.fur = CT.merge(fopts, (typeof this.opts.fur == "object") && this.opts.fur);
+		zero.core.fur.grow(this);
 	},
 	getMaterial: function(mopts) {
 		var oz = this.opts, mat = this.material || oz.matinstance;
@@ -908,6 +915,7 @@ zero.core.Thing = CT.Class({
 		if (tkey && zero.core.Thing._things[tkey] == this)
 			delete zero.core.Thing._things[tkey];
 		this.removeParts();
+		zero.core.fur.shed(this);
 		this.onremove && this.onremove();
 		oz.onremove && oz.onremove();
 	},
