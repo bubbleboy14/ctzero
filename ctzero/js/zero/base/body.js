@@ -559,3 +559,10 @@ zero.base.body.tail = {
         }
     }
 };
+
+// (see zero.core.Wings - and its styles)
+zero.base.body.wings = {
+    bat: { style: "bat" },
+    bird: { style: "bird" },
+    bug: { style: "bug", spread: 0.6 }
+};

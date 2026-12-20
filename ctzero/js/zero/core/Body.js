@@ -568,7 +568,7 @@ zero.core.Body = CT.Class({
 		this._tickPolar();
 		zero.core.morphs.tick(this);
 		var skeleton = this.thring.skeleton;
-		this._.customs.forEach(function(c) { c.tick(skeleton); });
+		this._.customs.forEach(c => c.tick(skeleton, this));
 		this.bubbletrail.tick(dts);
 		this.splash.tick(dts);
 	},

@@ -83,6 +83,7 @@ CT.require("zero.core.Strand");
 CT.require("zero.core.Hair");
 CT.require("zero.core.Beard");
 CT.require("zero.core.Tail");
+CT.require("zero.core.Wings");
 CT.require("zero.core.Cloth");
 CT.require("zero.core.Garment");
 CT.require("zero.core.Item");
