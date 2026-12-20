@@ -361,6 +361,28 @@ zero.base.clothes = {
 			position: [0, 6, 0],
 			scale: [2, 6, 2]
 		},
+		pauldron: { // spiked iron, over a big shoulder (it clears a buff one)
+			halfSphere: 1,
+			sphereSegs: 18,
+			position: [0, 0.5, 0],
+			scale: [8.6, 8.2, 8.6],
+			material: { color: 0x4a4d50, shininess: 35, specular: 0x444444, side: THREE.DoubleSide },
+			parts: [{
+				name: "rim",
+				torusGeometry: [1, 0.06, 8, 28],
+				rotation: [Math.PI / 2, 0, 0],
+				material: { color: 0x2c2e30, shininess: 60 }
+			}].concat([[0, 0], [0.85, 0], [0.85, 1], [0.85, 2], [0.85, 3]].map(([lean, q], i) => ({
+				name: "spike" + i, // (one on top, four leaning out around it)
+				rotation: [lean * Math.cos(q * Math.PI / 2), 0, lean * Math.sin(q * Math.PI / 2)],
+				parts: [{
+					coneGeometry: 0.17,
+					geomult: 4,
+					position: [0, 1.3, 0],
+					material: { color: 0xb8b4a8, shininess: 100 }
+				}]
+			})))
+		},
 		spikes: {
 			sphereGeometry: true,
 			scale: [4, 4, 4],

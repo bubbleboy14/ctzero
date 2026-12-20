@@ -273,6 +273,60 @@ zero.base.items = {
 			}]))
 		}]
 	},
+	battleaxe: { // an orc's: two-bladed, upright at the side (arm down), gripped low on its shaft
+		cylinderGeometry: [1.1, 1.2, 76, 8],
+		rotation: [0.06, 0, 0],
+		position: [0, 8, 3],
+		material: { color: "#4a3220", shininess: 20 },
+		parts: [{
+			name: "head",
+			position: [0, 30, 0],
+			rotation: [0, P2, 0], // (blades fore and aft - clear of the body)
+			parts: [{
+				name: "socket",
+				cylinderGeometry: [2, 2, 8, 10],
+				material: { color: "#3c3f42", shininess: 60 }
+			}, {
+				name: "spike",
+				coneGeometry: 1.6,
+				geomult: 5,
+				position: [0, 11, 0],
+				material: { color: "#8a8e92", shininess: 90 }
+			}].concat([1, 3].map(q => ({
+				name: "blade" + q,
+				cylinderGeometry: [14, 14, 0.9, 16, 1, false, q * P2 - 0.7, 1.4], // (a wedge, its arc the edge)
+				rotation: [P2, 0, 0],
+				material: { color: "#7d8286", shininess: 100, specular: "#cccccc", side: THREE.DoubleSide }
+			})))
+		}]
+	},
+	dagger: { // a goblin's: a crude, notched little blade, pointing forward out of the fist
+		cylinderGeometry: [0.8, 0.9, 7, 8],
+		rotation: [P2, 0, 0],
+		position: [0, -7, 3],
+		material: { color: "#3a2416", shininess: 10 },
+		parts: [{
+			name: "guard",
+			boxGeometry: [1, 0.9, 5],
+			position: [0, 3.8, 0],
+			material: { color: "#6b5a2c", shininess: 60 }
+		}, {
+			name: "head", // (the blade)
+			coneGeometry: 1.7,
+			geomult: 9,
+			position: [0, 11.6, 0],
+			scale: [0.25, 1, 1],
+			material: { color: "#8b8577", shininess: 80, specular: "#aaaaaa" }
+		}, {
+			name: "notch",
+			coneGeometry: 0.8,
+			geomult: 2.5,
+			position: [0, 7.5, 1.5],
+			rotation: [0.9, 0, 0],
+			scale: [0.3, 1, 1],
+			material: { color: "#8b8577", shininess: 80, specular: "#aaaaaa" }
+		}]
+	},
 	wrench: { // a combination wrench: chrome, open jaws at the head end (forward - local y, out of
 		// the hand), a box end at the back - thrust it into a leaky appliance and the leak's fixed
 		// (see Item.wrench()). on a shelf, it lies flat on the board (see zero.core.Tool)

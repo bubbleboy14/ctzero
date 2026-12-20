@@ -330,16 +330,31 @@ zero.core.Body = CT.Class({
 	},
 	// gear (a nested { [part or side]: key }) - anything not already on (see isGeared()), so
 	// it's safe to pass the whole of a person's gear after adding to it
-	gear: function(gear, held, bagger) {
-		var g, gval, k, n, pending = this.gearing;
+	// procedural keys: "procedural.KIND.NAME" - and for gear worn on a side, its side (and on a hand, which
+	// finger): "procedural.worn_shoulder.spikes.left" - so a pair's two of them, each with its own key and
+	// bone. (left off, it's filled in from where in the gear it is.) side, sub: how far down we are (eg "left", "arm")
+	gear: function(gear, held, bagger, side, sub) {
+		var g, gval, k, n, s, gdata, pending = this.gearing;
 		for (g in gear) {
 			gval = gear[g];
 			if (gval) {
 				if (typeof gval == "object")
-					this.gear(gval, g == "held", bagger);
+					this.gear(gval, g == "held", bagger, side || (["left", "right"].includes(g) && g),
+						side && g);
 				else if (gval.startsWith("procedural.")) {
-					[k, n] = gval.split(".").slice(1);
-					this.equipper(g, held, bagger)(zero.base.clothes.procedurals(k, true, true)[n]);
+					[k, n, s] = gval.split(".").slice(1);
+					gdata = zero.base.clothes.procedurals(k, true, true)[n];
+					if (!gdata) {
+						this.log("gear(): no such procedural:", gval);
+						continue;
+					}
+					if (s)
+						gdata.fakeKey = gval;
+					else if (side)
+						gdata.fakeKey = gval + "." + side + ((sub == "hand") ? ("." + g) : "");
+					if (side)
+						gdata.bone = zero.core.util.gear2bone(k, side, sub, g, this.bmap);
+					this.equipper(g, held, bagger)(gdata);
 				} else if (!pending[gval] && !this.isGeared(gval))
 					this.load(gval, this.equipper(g, held, bagger));
 			}
@@ -356,6 +371,8 @@ zero.core.Body = CT.Class({
 	},
 	ungear: function(gkey, side) { // (side: a held item's hand. by limb, with no key: see Person.ungear())
 		var g, gt, k, s, kz = gkey ? [gkey] : Object.keys(this.gearmap).concat(Object.keys(this.gearing));
+		if (gkey && gkey.startsWith("procedural.") && !this.gearmap[gkey]) // (its side left off: see gear())
+			kz = Object.keys(this.gearmap).filter(k => k.startsWith(gkey + "." + (side || "")));
 		for (k of kz) {
 			delete this.gearing[k]; // (still loading: see gear())
 			g = this.gearmap[k];

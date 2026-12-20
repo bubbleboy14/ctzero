@@ -135,6 +135,21 @@ zero.base.body.hair = {
             droop: 0
         }
     },
+    warhawk: { // (likewise - a tall strip, down the middle)
+        noTick: true,
+        density: 0,
+        overgrow: true,
+        fur: {
+            map: "/maps/one/warhawk.png",
+            length: 4.5,
+            density: 300,
+            color: 0x1c1512,
+            root: 0.5,
+            comb: 0.3,
+            droop: 0,
+            layers: 36
+        }
+    },
     eighties: {
         strand: {
             kink: Math.PI / 2,
@@ -261,6 +276,30 @@ zero.base.body.beard = {
             curl: [0, side * 0.36]
         }))
     }),
+    tusks: { // (an orc's, or a boar's: up from the corners of the mouth - set for the orc head morph's jaw)
+        position: [0, -0.5, 10.8],
+        strand: {
+            hard: true,
+            nograv: true,
+            flex: 0,
+            segments: 1,
+            length: 0.42,
+            yoff: 0,
+            geokind: "sphereGeometry",
+            sphereSegs: 12,
+            material: { color: 0xe8dcb8, shininess: 70 },
+            tip: { // (the tusk itself - on a rounded root)
+                coneGeometry: 0.42,
+                geomult: 7.5,
+                geoRadialSegs: 14,
+                position: [0, 1.6, 0]
+            }
+        },
+        strands: [-1, 1].map(side => ({
+            position: [side * 1.75, 0, 0],
+            rotation: [0.15, 0, -side * 0.2] // (out a bit, and forward)
+        }))
+    },
     goatee: zero.base.body.shaven("goatee"),
     muttonchops: zero.base.body.shaven("muttonchops", { length: 1.3 }),
     fullbeard: zero.base.body.shaven("beard", { length: 1.3 }),
