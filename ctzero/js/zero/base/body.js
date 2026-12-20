@@ -238,6 +238,32 @@ zero.base.body.beard = {
             segments: 1,
             flex: Math.PI / 32
         }
+    },
+    // a cat's (or a mouse's...): four long, thin ones a side, fanned out from beside the nose (on the
+    // cat head morph's whisker pads) - forward at first, then sweeping back and drooping (curl), with
+    // a faint, constant twitch (wiggle - within flex)
+    whiskers: {
+        position: [0, 1.6, 10.4], // (from the head bone: about (0, 13.8, 8) on the head mesh)
+        strand: {
+            hard: true,
+            nograv: true,
+            wiggle: 60,
+            flex: 0.015,
+            segments: 5,
+            girth: 0.16,
+            taper: [0.8, 1, 0.8],
+            material: { color: 0xf4f0e6, shininess: 60 }
+        },
+        // (per side, top to bottom: [out, up] from the middle, its rise (radians over level), a segment's length)
+        strands: [-1, 1].reduce((all, side) => all.concat([
+            [1.5, 0.5, 0.3, 1.45], [1.7, 0.15, 0.1, 1.75], [1.7, -0.2, -0.1, 1.75], [1.5, -0.5, -0.3, 1.45]
+        ].map(w => ({
+            position: [side * w[0], w[1], 0],
+            rotation: [0, -side * 0.7, side * (w[2] - Math.PI / 2)], // (+y turned out to the side, then forward)
+            length: w[3],
+            yoff: w[3] / 2, // (a segment's about its middle: so it starts right at its root)
+            curl: [-0.16, -side * 0.05]
+        }))), [])
     }
 };
 

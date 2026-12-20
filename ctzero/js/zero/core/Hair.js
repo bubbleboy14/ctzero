@@ -12,6 +12,16 @@ zero.core.Hair = CT.Class({
 			xr = r * c[0], zr = r * c[1],
 			shift = oz.shift, i = 0, x, z,
 			offx = oz.offx, offz = oz.offz;
+		if (oz.strands) { // (its own strands, each placed - and whatever else it has its own of - not a
+			// patch of them: eg whiskers)
+			oz.strands.forEach((st, i) => pz.push(CT.merge(st, oz.strand, {
+				thing: "Strand",
+				name: "strand" + i,
+				matinstance: mat
+			})));
+			this.count = oz.strands.length;
+			return;
+		}
 		for (x = offx - xr; x <= offx + xr; x += space) {
 			for (z = offz - zr; z <= offz + zr; z += space) {
 				pz.push(CT.merge(oz.strand, {
