@@ -36,6 +36,7 @@ zero.core.Strand = CT.Class({
 			parts.push(seg);
 			parts = seg.parts = [];
 		}
+		oz.tip && parts.push(CT.merge({ name: "tip", matinstance: oz.matinstance }, oz.tip)); // (eg a devil tail's)
 	},
 	assembled: function() {
 		var i, part = this;

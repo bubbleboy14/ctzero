@@ -239,6 +239,40 @@ zero.base.items = {
 			}]
 		}]
 	},
+	pitchfork: { // a devil's: a dark shaft, upright at the side (arm down, its foot's just off the floor), and
+		// three barbed tines up top
+		cylinderGeometry: [0.8, 0.8, 100, 8],
+		rotation: [0.06, 0, 0],
+		position: [0, -7, 3], // (gripped about its middle)
+		material: { color: "#2a1a16", shininess: 40 },
+		parts: [{
+			name: "head",
+			position: [0, 50, 0],
+			parts: [{
+				name: "socket",
+				cylinderGeometry: [1.3, 1, 5, 10],
+				material: { color: "#8c1512", shininess: 100 }
+			}, {
+				name: "bow", // (a half hoop, its ends up)
+				torusGeometry: [6, 0.7, 8, 20, Math.PI],
+				position: [0, 8, 0],
+				rotation: [0, 0, Math.PI],
+				material: { color: "#8c1512", shininess: 100 }
+			}].concat(...[-1, 0, 1].map(i => [{
+				name: "tine" + i,
+				cylinderGeometry: [0.6, 0.7, i ? 9 : 16, 8],
+				position: [i * 6, i ? 12.5 : 10, 0],
+				material: { color: "#8c1512", shininess: 100 }
+			}, {
+				name: "barb" + i,
+				coneGeometry: 1.7,
+				geomult: 2.6,
+				position: [i * 6, i ? 19 : 20, 0],
+				scale: [1, 1, 0.45],
+				material: { color: "#8c1512", shininess: 100 }
+			}]))
+		}]
+	},
 	wrench: { // a combination wrench: chrome, open jaws at the head end (forward - local y, out of
 		// the hand), a box end at the back - thrust it into a leaky appliance and the leak's fixed
 		// (see Item.wrench()). on a shelf, it lies flat on the board (see zero.core.Tool)

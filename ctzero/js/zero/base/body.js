@@ -380,6 +380,31 @@ zero.base.body.tail = {
             flex: Math.PI / 8
         }
     },
+    devil: { // long and thin, sweeping down and back up, with a spade at the end
+        density: 0.1,
+        range: Math.PI / 16,
+        offx: -2.2,
+        strand: {
+            geokind: "sphereGeometry",
+            sphereSegs: 10,
+            length: 0.95,
+            yoff: 0.5,
+            segments: 32,
+            taper: [0.985, 0.985, 0.985],
+            hard: true,
+            wiggle: 60,
+            nograv: true,
+            curl: [0.075, 0],
+            flex: 0.04,
+            tip: {
+                coneGeometry: 3.2,
+                geomult: 1.9,
+                geoRadialSegs: 12,
+                position: [0, 3, 0],
+                scale: [1, 1, 0.3]
+            }
+        }
+    },
     pig: {
         density: 0.1,
         range: Math.PI / 16,
