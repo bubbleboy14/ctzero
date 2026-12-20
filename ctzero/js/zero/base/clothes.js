@@ -122,6 +122,21 @@ zero.base.clothes = {
 				material: { color: 0xe0b030, shininess: 120 }
 			}]
 		},
+		spikecollar: { // a tough one's: leather, with studs all around
+			torusGeometry: [1, 0.14, 8, 24],
+			position: [0, 2.6, 0], // (up off of buff shoulders)
+			rotation: [1.8, 0, 0],
+			scale: [5.4, 5.4, 5.4],
+			material: { color: 0x1c1612 },
+			parts: [...Array(12).keys()].map(i => i * Math.PI / 6).map((a, i) => ({
+				name: "stud" + i,
+				coneGeometry: 0.09,
+				geomult: 2.6,
+				position: [Math.cos(a) * 1.22, Math.sin(a) * 1.22, 0],
+				rotation: [0, 0, a - Math.PI / 2], // (pointing out)
+				material: { color: 0xc8ccd2, shininess: 120 }
+			}))
+		},
 		frills: {
 			torusGeometry: [1, 0.6],
 			position: [0, 2, 0],

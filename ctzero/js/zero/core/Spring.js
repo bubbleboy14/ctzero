@@ -58,9 +58,15 @@ zero.core.Spring = CT.Class({
 		this.bound();
 		if (this.target != ot)
 			this.boost = 0;
-		this.value += this.velocity * dts;
-		this.velocity += (this.acceleration || (this.k * moodMaster_k * (this.target
-			- this.value) - this.damp * moodMaster_damp * this.velocity)) * dts;
+		// (a stiff one - eg the tweak page's morphs - in smaller steps: past damp * dts of 2, at a low
+		// frame rate, it'd overshoot by more each time, and blow up. most take just the one)
+		var damp = this.damp * moodMaster_damp, steps = this.acceleration ? 1 : Math.max(1, Math.ceil(damp * dts)), i;
+		dts /= steps;
+		for (i = 0; i < steps; i++) {
+			this.value += this.velocity * dts;
+			this.velocity += (this.acceleration || (this.k * moodMaster_k * (this.target
+				- this.value) - damp * this.velocity)) * dts;
+		}
 		if (this.breaks) {
 			if (this.velocity > 10 || this.velocity < -10)
 				this.damp = 100;
