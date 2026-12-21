@@ -1496,6 +1496,25 @@ Object.assign(zero.base.clothes.head, {
 	nightcap: zero.base.clothes.cap({})
 });
 
+// a count's: the cloak, in black - and a tall collar, standing up behind the head, open in front, lined in red
+zero.base.clothes.neck.vampcloak = function() {
+	const cloak = zero.base.clothes.neck.cloak, BLACK = { color: 0x141216, shininess: 40, specular: 0x333333 },
+		stand = side => ({ // (its outside, black, and inside, the red: one face of each)
+			name: "stand" + (side == THREE.BackSide ? "in" : "out"),
+			cylinderGeometry: [11.5, 8.3, 7.5, 24, 1, true, 0.85, 2 * Math.PI - 1.7], // (open in front: up from the collar, flaring out)
+			position: [0, 3.5, -0.6],
+			material: CT.merge({ side: side }, side == THREE.BackSide ? { color: 0x8c0c14, shininess: 60 } : BLACK)
+		});
+	return Object.assign({}, cloak, {
+		parts: [
+			Object.assign({}, cloak.parts[0], { material: BLACK }),
+			Object.assign({}, cloak.parts[1], { material: CT.merge({ side: THREE.DoubleSide }, BLACK) }),
+			stand(THREE.FrontSide),
+			stand(THREE.BackSide)
+		]
+	});
+}();
+
 zero.base.clothes.procedurals = function(kind, objStyle, fakeKeys) {
 	var isheld = kind == "held";
 	if (!isheld && !kind.startsWith("worn_"))

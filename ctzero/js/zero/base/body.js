@@ -184,6 +184,22 @@ zero.base.body.hair = {
             layers: 44
         }
     },
+    slick: { // (likewise - combed straight back, close to the head, with a widow's peak)
+        noTick: true,
+        density: 0,
+        overgrow: true,
+        fur: {
+            map: "/maps/one/slick.png",
+            length: 1.1,
+            density: 460,
+            color: 0x101014,
+            root: 0.7,
+            comb: 2.6, // (lying down)
+            part: [0, 21, 60], // (far out in front of the face: it all combs back)
+            droop: 0.15,
+            layers: 24
+        }
+    },
     mop: { // (likewise - short, thick and curly)
         noTick: true,
         density: 0,
@@ -327,6 +343,54 @@ zero.base.body.beard = {
             curl: [0, side * 0.36]
         }))
     }),
+    // a vampire's: two slim fangs, down from the upper canines, just over the lower lip
+    fangs: {
+        position: [0, 0.55, 10.6], // (from the head bone: about (0, 12.75, 8.2) on the head mesh)
+        strand: {
+            hard: true,
+            nograv: true,
+            flex: 0,
+            segments: 1,
+            length: 0.1,
+            yoff: 0,
+            geokind: "sphereGeometry",
+            sphereSegs: 8,
+            material: { color: 0xf4efe2, shininess: 90 },
+            tip: {
+                coneGeometry: 0.17,
+                geomult: 5.5,
+                geoRadialSegs: 10,
+                position: [0, 0.45, 0]
+            }
+        },
+        strands: [-1, 1].map(side => ({
+            position: [side * 1.05, 0, 0],
+            rotation: [Math.PI - 0.12, 0, 0] // (down, a bit forward)
+        }))
+    },
+    // a nosferatu's: two long front teeth, like a rat's - right in the middle, down over the lower lip
+    ratfangs: {
+        position: [0, 1.3, 10.75],
+        strand: {
+            hard: true,
+            nograv: true,
+            flex: 0,
+            segments: 1,
+            length: 0.1,
+            yoff: 0,
+            geokind: "sphereGeometry",
+            sphereSegs: 8,
+            material: { color: 0xe6dcc0, shininess: 70 },
+            tip: {
+                boxGeometry: [0.5, 1.6, 0.22],
+                position: [0, 0.75, 0]
+            }
+        },
+        strands: [-1, 1].map(side => ({
+            position: [side * 0.3, 0, 0],
+            rotation: [Math.PI - 0.1, 0, side * -0.05] // (down, a bit forward and apart)
+        }))
+    },
     tusks: { // (an orc's, or a boar's: up from the corners of the mouth - set for the orc head morph's jaw)
         position: [0, -0.5, 10.8],
         strand: {
