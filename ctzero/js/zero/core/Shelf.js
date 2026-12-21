@@ -380,10 +380,13 @@ zero.core.Shelf = CT.Class({
 		const rest = (item.kind == "tool") && zero.core.Tool.template(item).rest; // (see zero.core.Tool)
 		if (rest && rest.lean && !item.position)
 			return this.lean(item);
-		if (!item.position) {
+		if (!item.position) { // (item.shelf: which shelf - 0, the top one, on down - in a row with the others on it, in
+			// order. else: in order, filling the top shelf, then the next...)
 			const w = oz.width - 10, // TODO: configurize?
-				pos = i * 9, x = (pos % w) - w / 2,
-				lev = oz.levels - Math.floor(pos / w),
+				onShelf = typeof item.shelf == "number",
+				pos = (onShelf ? oz.items.slice(0, i).filter(t => t.shelf === item.shelf).length : i) * 9,
+				x = (pos % w) - w / 2,
+				lev = onShelf ? Math.max(1, oz.levels - item.shelf) : oz.levels - Math.floor(pos / w),
 				// (its opts' position, not position(): postassemble() places items before the
 				// levels are built - eg items set in an environment, without positions)
 				y = this["level" + lev].opts.position[1] + (rest // (a tool: lift over the board - else a book)
