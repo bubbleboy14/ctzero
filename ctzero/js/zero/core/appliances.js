@@ -23,6 +23,7 @@ CT.require("zero.core.Appliance.Compactor");
 CT.require("zero.core.Appliance.ChuteHatch");
 CT.require("zero.core.Appliance.GreaseTrap");
 CT.require("zero.core.Appliance.FloorDrain");
+CT.require("zero.core.Appliance.Radiator");
 CT.require("zero.core.Appliance.Washer");
 CT.require("zero.core.Appliance.Dryer");
 CT.require("zero.core.Appliance.Fan");

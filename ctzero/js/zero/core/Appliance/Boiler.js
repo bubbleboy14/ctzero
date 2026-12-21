@@ -16,14 +16,18 @@ zero.core.Appliance.Boiler = CT.Class({
 		if (!this.power) return this.log("do(", order, ") aborted - no power!");
 		if (order == "toggle") {
 			this._on = !this._on;
+			zero.core.Appliance.heating(this.opts.heat).switched = this._on; // (for the session)
 			this.sound("click");
 			this.cycle();
 		}
 	},
-	// firing on and off, while it's on (see burn, rest)
+	// firing on and off, while it's on (see burn, rest) - and the building's heat with it (see
+	// Appliance.heating(): radiators, in any zone)
 	cycle: function() {
 		const oz = this.opts;
 		clearTimeout(this._cycler);
+		this._leaving || (zero.core.Appliance.heating(oz.heat).on = !!(this.power && this._on)); // (unplugged, leaving
+		// the zone - see onremove(): it carries on as it was)
 		if (!(this.power && this._on))
 			return this.fire(false);
 		this.fire(true);
@@ -70,6 +74,7 @@ zero.core.Appliance.Boiler = CT.Class({
 		}
 	},
 	onremove: function() {
+		this._leaving = true;
 		clearTimeout(this._cycler);
 		clearTimeout(this.dripper); // (see Leaker)
 		this.unregTicker();
@@ -242,7 +247,8 @@ zero.core.Appliance.Boiler = CT.Class({
 			audroot: "zero.core.Appliance"
 		}, this.opts);
 		this.pressure = 0;
-		this._on = !!this.opts.on;
+		const h = zero.core.Appliance.heating(this.opts.heat); // (switched off earlier? it still is)
+		this._on = ("switched" in h) ? h.switched : !!this.opts.on;
 		this.onReady(() => {
 			this.setMode();
 			this.regTicker();

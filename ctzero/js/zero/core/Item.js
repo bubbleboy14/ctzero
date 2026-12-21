@@ -152,8 +152,10 @@ zero.core.Item = CT.Class({
 	// a screwdriver (see zero.base.items.screwdriver), thrust: whatever appliance its head's in,
 	// if it's shorting (see zero.core.Appliance.short()), is fixed
 	screw: function() {
-		var per = this.person, app = this.struck("fixShort");
+		var per = this.person, rad = this.struck("bleed"), app = rad || this.struck("fixShort");
 		if (!app) return this.stow();
+		if (rad) // (a radiator's bleed valve - see Appliance.Radiator.bleed())
+			return this.bleed(rad);
 		if (app.shorting && this.isDull()) // (it won't bite - sharpen it: see Appliance.Grinder.grind())
 			per.sayone(["it just slips - the tip's too dull", "it won't bite - it's worn smooth",
 				"this thing's too dull to turn anything"]);
@@ -163,6 +165,17 @@ zero.core.Item = CT.Class({
 			per.sayone(["the problem's not here", "nothing wrong with this part", "it must be the machine"]);
 		else
 			per.sayone(["it's working fine", "nothing wrong with that", "seems fine"]);
+	},
+	// a screwdriver at a radiator (see screw()): its bleed valve - air in it (it's knocking, and only lukewarm)? out it hisses
+	bleed: function(rad) {
+		var per = this.person;
+		if (this.isDull())
+			per.sayone(["it just slips - the tip's too dull", "it won't turn the valve - it's worn smooth"]);
+		else if (rad.bleed())
+			per.sayone(["*hsssss* - there's the air", "that's the air out - it should heat all the way now",
+				"hear that? air. that's why it was banging"]);
+		else
+			per.sayone(["just water - no air in this one", "nothing to bleed", "it's not air-locked"]);
 	},
 	// a plunger (see zero.base.items.plunger), thrust: whatever clogged toilet, sink or tub (see
 	// zero.core.Appliance.Leaker.drainage()) its head's in is unclogged - unless the trouble's further down

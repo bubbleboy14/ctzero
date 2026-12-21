@@ -317,7 +317,7 @@ zero.core.Appliance = CT.Class({
 }, zero.core.Thing);
 
 zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
-zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain"]; // unpowered built-ins (see Room._fixtures)
+zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
@@ -402,4 +402,29 @@ zero.core.Appliance.drain = function(name, amount, grease) {
 };
 zero.core.Appliance.backedUp = function(name) {
 	return zero.core.Appliance.sewer(name).level >= 1;
+};
+
+// heat: another network (like the water mains and the sewers) - the boiler's (see Boiler), by name (opts.heat
+// - default "building"), in any zone: on (it's running: powered, switched on, not shorting - as of when its zone
+// was last loaded: it carries on that way), switched (its own switch - kept for the session) and temp (the
+// pipes' - 0, cold, to 1: warming while it runs, cooling while it doesn't - caught up by time whenever it's
+// asked for). radiators (see Radiator) warm and cool with it. (off till the boiler's seen running - and
+// the building's is on the fritz: see one.machineroom)
+zero.core.Appliance.heats = {};
+zero.core.Appliance.heatDefaults = {
+	on: false,
+	temp: 0,
+	warmRate: 1 / 60, // (cold to hot: a minute)
+	coolRate: 1 / 240 // (hot to cold: four)
+};
+zero.core.Appliance.heating = function(name) {
+	name = name || "building";
+	const hs = zero.core.Appliance.heats, now = Date.now();
+	let h = hs[name];
+	if (!h)
+		h = hs[name] = CT.merge({ name: name, at: now }, zero.core.Appliance.heatDefaults);
+	const dts = (now - h.at) / 1000;
+	h.at = now;
+	h.temp = h.on ? Math.min(1, h.temp + dts * h.warmRate) : Math.max(0, h.temp - dts * h.coolRate);
+	return h;
 };
