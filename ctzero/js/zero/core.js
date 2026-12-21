@@ -49,6 +49,7 @@ CT.require("zero.core.Clutter");
 CT.require("zero.core.Ramp");
 CT.require("zero.core.Reflector");
 CT.require("zero.core.Mirror");
+CT.require("zero.core.Sign");
 CT.require("zero.core.PaperRoll");
 CT.require("zero.core.Pool");
 CT.require("zero.core.Room");

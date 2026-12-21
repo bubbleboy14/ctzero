@@ -6,7 +6,7 @@ zero.core.Room = CT.Class({
 	},
 	_tickers: [],
 	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"],
-	_fixtures: ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator", "vent", "gym", "incinerator", "carpentry", "mirror", "planter", "aquarium", "paperroll"], // unpowered built-ins - environment.fixtures{}
+	_fixtures: ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator", "vent", "gym", "incinerator", "carpentry", "mirror", "sign", "planter", "aquarium", "paperroll"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
@@ -680,6 +680,8 @@ zero.core.Room = CT.Class({
 			pbase.thing = zero.core.Shelf.thing(app.variety);
 		else if (cat == "mirror") // fixture mirror - placed by position/rotation, not wall: 0-3
 			pbase.thing = "Mirror";
+		else if (cat == "sign") // a sign - a notice, a plate, a board (see zero.core.Sign) - placed like a mirror
+			pbase.thing = "Sign";
 		else if (cat == "planter") // a potted plant - see zero.core.Flora.Planter
 			pbase.subclass = zero.core.Flora.Planter;
 		else if (cat == "aquarium") // a fish tank - see zero.core.Fauna.Aquarium
