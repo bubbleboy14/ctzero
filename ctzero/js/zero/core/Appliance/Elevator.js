@@ -39,7 +39,9 @@ zero.core.Appliance.Elevator = CT.Class({
 		return (tname == "bottom") ? r : r[tname];
 	},
 	getY: function(tname) {
-		return this.getTar(tname).getTop() + this.getRadii().y;
+		const t = this.getTar(tname);
+		t.bounds || t.getBounds(); // (eg a slab that nothing's bumped into yet)
+		return t.getTop() + this.getRadii().y;
 	},
 	shifting: function() {
 		return this._moving;
@@ -55,42 +57,56 @@ zero.core.Appliance.Elevator = CT.Class({
 			width: oz.width
 		});
 	},
+	// its yaw (opts.rotation's y - eg facing west: -PI/2 - see the secret elevator): the room-attached parts (its
+	// landings' gates, its shaft's cage) are placed (and turned) with it - spot(): a local (x, z) offset, in the room
+	yaw: function() {
+		const rot = this.opts.rotation;
+		return (rot && rot[1]) || 0;
+	},
+	spot: function(lx, lz) {
+		const op = this.opts.position, t = this.yaw(), c = Math.cos(t), s = Math.sin(t);
+		return [op[0] + lx * c + lz * s, op[2] - lx * s + lz * c];
+	},
 	setGates: function() {
 		const r = zero.core.current.room, oz = this.opts,
-			op = oz.position, px = op[0],
-			pz = op[2] + (oz.depth / 2) + oz.thickness * 2;
+			gp = this.spot(0, (oz.depth / 2) + oz.thickness * 2);
 		this.gates = { main: this.maingate };
-		for (let tar of oz.targets) {
-			this.gates[tar] = r.attach(this.gateOpts({
-				name: tar + "gate",
-				opener: "slide",
-				position: [px, this.getY(tar), pz],
-				door: oz.floordoor
-			}));
+		for (let tar of oz.targets) { // (each once its target's built - eg a later slab - see getY())
+			const t = this.getTar(tar), add = () => {
+				this.gates[tar] = r.attach(this.gateOpts({
+					name: tar + "gate",
+					opener: "slide",
+					position: [gp[0], this.getY(tar), gp[1]],
+					rotation: [0, this.yaw(), 0],
+					door: oz.floordoor
+				}));
+			};
+			(t == r || !t.onReady) ? add() : t.onReady(add);
 		}
 	},
 	setCage: function() {
-		const r = zero.core.current.room, oz = this.opts, cadd = function(coz) {
+		const r = zero.core.current.room, oz = this.opts, rot = [0, this.yaw(), 0], cadd = function(coz) {
 			r.attach(CT.merge({
-				kind: "wall"
+				kind: "wall",
+				rotation: rot
 			}, coz, oz.door));
-		}, op = oz.position, px = op[0], pz = op[2],
-			h = r.bounds.max.y - r.bounds.min.y,
+		}, h = r.bounds.max.y - r.bounds.min.y,
 			xo = (oz.width / 2) + oz.thickness * 2,
-			zo = (oz.depth / 2) + oz.thickness * 2;
+			zo = (oz.depth / 2) + oz.thickness * 2,
+			at = (lx, lz) => { const p = this.spot(lx, lz); return [p[0], 0, p[1]]; };
 		cadd({
 			name: "backcage",
-			position: [px, 0, pz - zo],
+			position: at(0, -zo),
 			boxGeometry: [oz.width, h, oz.thickness]
 		});
 		cadd({
 			name: "leftcage",
-			position: [px - xo, 0, pz],
+			position: at(-xo, 0),
 			boxGeometry: [oz.thickness, h, oz.depth]
 		});
 		cadd({
 			name: "rightcage",
-			position: [px + xo, 0, pz],
+			position: at(xo, 0),
 			boxGeometry: [oz.thickness, h, oz.depth]
 		});
 	},
