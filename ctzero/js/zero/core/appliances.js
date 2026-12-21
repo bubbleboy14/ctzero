@@ -26,6 +26,7 @@ CT.require("zero.core.Appliance.FloorDrain");
 CT.require("zero.core.Appliance.Radiator");
 CT.require("zero.core.Appliance.AirHandler");
 CT.require("zero.core.Appliance.Vent");
+CT.require("zero.core.Appliance.Gym");
 CT.require("zero.core.Appliance.Washer");
 CT.require("zero.core.Appliance.Dryer");
 CT.require("zero.core.Appliance.Fan");
