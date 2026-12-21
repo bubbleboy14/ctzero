@@ -6,7 +6,8 @@
 //   edge), align ("center") } - long lines wrap
 // its style: "paper" (default - just the sheet: tape: true sticks a strip of tape on each top corner), "plate" (an enameled
 // metal plate, a little proud of the wall, a screw in each corner), or "board" (a painted board in a frame). askew: a tilt
-// (radians - eg 0.05: put up in a hurry)
+// (radians - eg 0.05: put up in a hurry). or place one in the zone builder (furnishings: "sign" - stuck to a wall, opts.wall
+// 0-3, like a poster or a mirror: see vu.build.furn.sign())
 zero.core.Sign = CT.Class({
 	CLASSNAME: "zero.core.Sign",
 	styles: {
@@ -82,8 +83,13 @@ zero.core.Sign = CT.Class({
 		}
 		return y;
 	},
-	preassemble: function() {
-		const oz = this.opts, pz = oz.parts, st = oz.style, W = oz.width, H = oz.height, d = st.depth;
+	look: function() { // (its style's - see styles)
+		return this.styles[this.opts.style] || this.styles.paper;
+	},
+	// its dressing: the plate or board behind its face (and the plate's screws), its tape - parts (see preassemble(),
+	// restyle())
+	dressing: function() {
+		const oz = this.opts, st = this.look(), W = oz.width, H = oz.height, d = st.depth, pz = [];
 		if (st.back) { // (a plate or a board, behind the face)
 			const b = st.border || 0;
 			pz.push({
@@ -100,13 +106,46 @@ zero.core.Sign = CT.Class({
 			position: [s[0] * (W / 2 - 1.6), s[1] * (H / 2 - 1.6), 0.25],
 			material: { color: 0x8a8a86, shininess: 80 }
 		}));
-		oz.tape && [-1, 1].forEach((s, i) => pz.push({ // (a strip across each top corner)
+		this.taped() && [-1, 1].forEach((s, i) => pz.push({ // (a strip across each top corner)
 			name: "tape" + i,
 			boxGeometry: [W * 0.22, W * 0.07, 0.1],
 			rotation: [0, 0, -s * 0.75],
 			position: [s * (W / 2 - W * 0.04), H / 2 - W * 0.04, 0.1],
 			material: { color: 0xe8dfc0, transparent: true, opacity: 0.7, depthWrite: false }
 		}));
+		return pz;
+	},
+	taped: function() {
+		const oz = this.opts;
+		return ("tape" in oz) ? !!oz.tape : !!this.look().tape;
+	},
+	preassemble: function() {
+		this.opts.parts = this.opts.parts.concat(this.dressing());
+	},
+	redress: function() { // (its dressing, swapped for what its opts say now - once the last lot's built: eg changed twice quick)
+		const old = this.parts.filter(p => /^(back|screw\d|tape\d)$/.test(p.name));
+		clearTimeout(this._redresser);
+		if (old.some(p => !p.group))
+			return this._redresser = setTimeout(this.redress, 100);
+		old.forEach(p => this.detach(p.name));
+		this.dressing().forEach(p => this.attach(p));
+	},
+	// changes (eg the zone builder's - see vu.build.furn.sign()): its text (redrawn), its style, its tape, its tilt
+	retext: function(text) {
+		this.opts.text = text;
+		this.update({ texture: this.draw() });
+	},
+	restyle: function(style) {
+		this.opts.style = style;
+		this.redress();
+	},
+	retape: function(tape) {
+		this.opts.tape = tape;
+		this.redress();
+	},
+	reaskew: function(askew) {
+		this.group.rotation.z += askew - (this.opts.askew || 0);
+		this.opts.askew = askew;
 	},
 	init: function(opts) {
 		this.opts = opts = CT.merge(opts, {
@@ -119,9 +158,6 @@ zero.core.Sign = CT.Class({
 			noshad: true,
 			material: { transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, shininess: 5 }
 		}, this.opts);
-		const st = this.styles[opts.style] || this.styles.paper;
-		opts.style = st;
-		("tape" in opts) || (opts.tape = !!st.tape);
 		opts.planeGeometry = [opts.width, opts.height];
 		if (opts.text)
 			opts.texture = this.draw();
@@ -129,8 +165,9 @@ zero.core.Sign = CT.Class({
 			const r = opts.rotation || [0, 0, 0];
 			opts.rotation = [r[0], r[1], (r[2] || 0) + opts.askew];
 		}
-		if (opts.position) { // (out off the wall, the way it faces: its back - if any - against the wall, its face on that)
-			const ry = (opts.rotation && opts.rotation[1]) || 0, out = st.depth + 0.3, p = opts.position;
+		if (opts.position && !("wall" in opts)) { // (out off the wall, the way it faces: its back - if any - against the
+			// wall, its face on that. stuck to a wall (opts.wall - eg placed in the zone builder): that's done for it)
+			const ry = (opts.rotation && opts.rotation[1]) || 0, out = this.look().depth + 0.3, p = opts.position;
 			opts.position = [p[0] + Math.sin(ry) * out, p[1], p[2] + Math.cos(ry) * out];
 		}
 	}
