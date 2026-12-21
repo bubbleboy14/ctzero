@@ -263,6 +263,31 @@ zero.core.Item = CT.Class({
 			(this.head || this).position(null, true), this.opts.chuteReach || 45);
 		return !!hatch && (hatch.take(this), true);
 	},
+	// something carried, thrust at an incinerator's charging door in reach (see zero.core.Appliance.Incinerator.burn()):
+	// into the fire - if its door's open, and the ash pit's not choked. (true: there was one - nothing else happens)
+	burns: function() {
+		var r = zero.core.current.room, per = this.person, side = this.hand(), inc, res,
+			hp = (this.head || this).position(null, true);
+		inc = r.incinerator && Object.values(r.incinerator).find(i => i.isReady() && i.mouth().distanceTo(hp)
+			< (this.opts.burnReach || 50));
+		if (!inc) return false;
+		res = inc.burn(this);
+		if (res == "shut")
+			per.sayone(["the door's shut", "i'd have to open it first"]);
+		else if (res == "big")
+			per.sayone(["that won't fit", "way too big for that door"]);
+		else if (res == "mine")
+			per.sayone(["i'd better hang on to that", "no way - i need that", "not that"]);
+		else if (res == "choked")
+			per.sayone(["it's choked with ash - it won't take any more", "the grate's buried in ash",
+				"there's no air getting to it - the pit's full"]);
+		else {
+			per.uncarry(side); // (gone: burnt up)
+			per.sayone(["into the fire", "whoosh - look at it go", "it's gone", "up in smoke",
+				"no evidence, no problem", "nobody saw that"]);
+		}
+		return true;
+	},
 	// (something carried from a shelf - eg a tool: see zero.core.Tool) back on its shelf, if
 	// it's in reach - eg a mop, thrust there with no puddle to mop
 	stow: function() {
@@ -285,6 +310,7 @@ zero.core.Item = CT.Class({
 	touch: function(targets) {
 		if (this.grinds()) return; // (put to a grinder's wheel - just sparks)
 		if (this.chutes()) return; // (put to a trash chute's hatch - down it goes)
+		if (this.burns()) return; // (put to an incinerator's door - into the fire)
 		this.quest && this.give(targets);
 		this.smasher && this.smash();
 		this.key && this.unlock();
