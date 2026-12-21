@@ -268,6 +268,36 @@ zero.base.items = {
 			}]
 		}]
 	},
+	filter: { // an air filter (see zero.core.Appliance.AirHandler): a cardboard frame round pleated white media,
+		// held up in front, flat side forward (local y: out of the hand) - thrust it into an air handler whose access
+		// door's open and it's swapped in for the old one (see Item.refilter()). on a shelf, it lies flat
+		variety: "filterer",
+		rest: { lift: 1.2, rotation: [P2, 0, 0] },
+		boxGeometry: [34, 34, 1.2],
+		position: [0, 14, 4],
+		material: { color: "#f0eee4", shininess: 5 },
+		parts: [].concat([-1, 1].map((s, i) => ({
+			name: "side" + i,
+			boxGeometry: [2.4, 34, 2.4],
+			position: [s * 16, 0, 0],
+			material: { color: "#a88a5c", shininess: 5 }
+		})), [-1, 1].map((s, i) => ({
+			name: "end" + i,
+			boxGeometry: [34, 2.4, 2.4],
+			position: [0, s * 16, 0],
+			material: { color: "#a88a5c", shininess: 5 }
+		})), [...Array(6).keys()].map(i => ({
+			name: "rib" + i, // (the pleats' creases)
+			boxGeometry: [0.6, 30, 1.6],
+			position: [-12.5 + i * 5, 0, 0],
+			material: { color: "#d8d4c8", shininess: 5 }
+		})), [{
+			name: "head", // (its far edge - see Item.refilter())
+			boxGeometry: [4, 1, 1],
+			position: [0, 17, 0],
+			material: { color: "#a88a5c", shininess: 5 }
+		}])
+	},
 	pitchfork: { // a devil's: a dark shaft, upright at the side (arm down, its foot's just off the floor), and
 		// three barbed tines up top
 		cylinderGeometry: [0.8, 0.8, 100, 8],

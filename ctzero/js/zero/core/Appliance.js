@@ -316,8 +316,8 @@ zero.core.Appliance = CT.Class({
 	}
 }, zero.core.Thing);
 
-zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
-zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator"]; // unpowered built-ins (see Room._fixtures)
+zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
+zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator", "vent"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
@@ -427,4 +427,32 @@ zero.core.Appliance.heating = function(name) {
 	h.at = now;
 	h.temp = h.on ? Math.min(1, h.temp + dts * h.warmRate) : Math.max(0, h.temp - dts * h.coolRate);
 	return h;
+};
+
+// air: another network (like heating()) - an air handler's (see AirHandler), by name (opts.air - default
+// "building"), in any zone: on (it's running: powered, switched on, not shorting - as of when its zone was last
+// loaded: it carries on that way), switched (its own switch - kept for the session) and dirt (its filter's: 0,
+// clean, to 1, clogged - it clogs while it runs, caught up by time whenever it's asked for). vents (see Vent)
+// blow with it (see breeze()). (it starts out running, its filter well used - swap it: see AirHandler.refilter())
+zero.core.Appliance.airs = {};
+zero.core.Appliance.airDefaults = {
+	on: true,
+	dirt: 0.6,
+	clogRate: 1 / 3600 // (clean to clogged: an hour, running)
+};
+zero.core.Appliance.airflow = function(name) {
+	name = name || "building";
+	const as = zero.core.Appliance.airs, now = Date.now();
+	let a = as[name];
+	if (!a)
+		a = as[name] = CT.merge({ name: name, at: now }, zero.core.Appliance.airDefaults);
+	if (a.on)
+		a.dirt = Math.min(1, a.dirt + (now - a.at) / 1000 * a.clogRate);
+	a.at = now;
+	return a;
+};
+// how hard the vents blow (0 to 1): nothing, off - and less, the dirtier its filter (clogged: a trickle)
+zero.core.Appliance.breeze = function(name) {
+	const a = zero.core.Appliance.airflow(name);
+	return a.on ? 1 - 0.9 * a.dirt * a.dirt : 0;
 };

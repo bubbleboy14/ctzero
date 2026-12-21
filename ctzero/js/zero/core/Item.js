@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher", "driver", "hammerer", "plunger"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher", "driver", "hammerer", "plunger", "filterer"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -177,6 +177,22 @@ zero.core.Item = CT.Class({
 		else
 			per.sayone(["just water - no air in this one", "nothing to bleed", "it's not air-locked"]);
 	},
+	// an air filter (see zero.base.items.filter), thrust: into an air handler (see zero.core.Appliance.AirHandler)
+	// whose access door's open - swapped in (out of your hands: the old one's out, and done with)
+	refilter: function() {
+		var per = this.person, app = this.struck("refilter"), res;
+		if (!app) return this.stow();
+		res = app.refilter();
+		if (res == "shut")
+			per.sayone(["the door's shut - i need to open it first", "i can't get at the filter - it's closed up"]);
+		else if (res == "clean")
+			per.sayone(["the one in there's still clean", "no need - it's practically new"]);
+		else {
+			per.uncarry(this.hand()); // (in it now - not back on its shelf)
+			per.sayone(["fresh filter - that's better", "out with the old...", "whoa, the old one was filthy",
+				"there - it should breathe now"]);
+		}
+	},
 	// a plunger (see zero.base.items.plunger), thrust: whatever clogged toilet, sink or tub (see
 	// zero.core.Appliance.Leaker.drainage()) its head's in is unclogged - unless the trouble's further down
 	plunge: function() {
@@ -279,6 +295,7 @@ zero.core.Item = CT.Class({
 		this.driver && this.screw();
 		this.hammerer && this.hammer();
 		this.plunger && this.plunge();
+		this.filterer && this.refilter();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();
