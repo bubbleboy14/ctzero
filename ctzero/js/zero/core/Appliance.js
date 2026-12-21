@@ -408,12 +408,12 @@ zero.core.Appliance.backedUp = function(name) {
 // - default "building"), in any zone: on (it's running: powered, switched on, not shorting - as of when its zone
 // was last loaded: it carries on that way), switched (its own switch - kept for the session) and temp (the
 // pipes' - 0, cold, to 1: warming while it runs, cooling while it doesn't - caught up by time whenever it's
-// asked for). radiators (see Radiator) warm and cool with it. (off till the boiler's seen running - and
-// the building's is on the fritz: see one.machineroom)
+// asked for). radiators (see Radiator) warm and cool with it. (it starts out running, and hot - till a
+// boiler says otherwise: switched off, shorting, its circuit off)
 zero.core.Appliance.heats = {};
 zero.core.Appliance.heatDefaults = {
-	on: false,
-	temp: 0,
+	on: true,
+	temp: 1,
 	warmRate: 1 / 60, // (cold to hot: a minute)
 	coolRate: 1 / 240 // (hot to cold: four)
 };
