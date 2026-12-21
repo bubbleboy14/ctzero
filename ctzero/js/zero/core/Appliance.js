@@ -316,8 +316,8 @@ zero.core.Appliance = CT.Class({
 	}
 }, zero.core.Thing);
 
-zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
-zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch"]; // unpowered built-ins (see Room._fixtures)
+zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
+zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
@@ -343,4 +343,63 @@ zero.core.Appliance.templates = {}; // filled in by one
 zero.core.Appliance.tmpopts = function(app) {
 	const tz = zero.core.Appliance.templates[app.vlower];
 	return tz && tz[app.opts.variety];
+};
+
+// drains: the water's way out - a third network (see mains). a sewer (a plumbed appliance's opts.sewer - default
+// "building") is the basin everything on it drains into (an Ejector's, in some zone - see Appliance.Ejector), and its
+// pump, which keeps it down: a toilet's flush, a sink's running water, a washer's - and the building's other tenants,
+// all the time (inflow) - raise it (see drain()). once it's full (backed up - see backedUp()), nothing on it drains,
+// in any zone: toilets overflow, sinks fill and stay full (see Leaker.drainage()). its pump runs (pumping: on, as last
+// seen in its zone - or, never seen, as it starts out), between onLevel and offLevel. and its grease trap (see
+// Appliance.GreaseTrap) fills with what the kitchen sinks send down (and the building's, slowly): full, they drain slowly.
+// it's kept for the session - while its ejector's not around (watched), it's played out as it's looked at (see sewer())
+zero.core.Appliance.sewers = {};
+zero.core.Appliance.sewerDefaults = {
+	level: 0.3, // (0 - empty - to 1: backed up)
+	grease: 0.55, // (the grease trap's: full at 1)
+	pumping: true,
+	running: false,
+	inflow: 0.002, // (a fraction of the basin a second - the rest of the building: full in ~8 minutes, its pump off)
+	greaseRate: 0.0004, // (~20 minutes to fill the trap, from empty)
+	pumpRate: 0.06,
+	onLevel: 0.6,
+	offLevel: 0.15,
+	catchUp: 1800 // (seconds - at most)
+};
+zero.core.Appliance.sewer = function(name) {
+	const zca = zero.core.Appliance, now = Date.now();
+	name = name || "building";
+	let s = zca.sewers[name];
+	if (!s)
+		s = zca.sewers[name] = CT.merge({ at: now }, zca.sewerDefaults);
+	if (!s.watched) // (its ejector's here: it steps it itself - see Ejector.tick())
+		for (let t = Math.min(s.catchUp, (now - s.at) / 1000); t > 0; t--)
+			zca.sewerStep(s, Math.min(1, t));
+	s.at = now;
+	return s;
+};
+// a moment (dts seconds) of a sewer: in, and pumped out. returns "start" or "stop" if its pump just did
+zero.core.Appliance.sewerStep = function(s, dts) {
+	let change;
+	s.level = Math.min(1, s.level + s.inflow * dts);
+	s.grease = Math.min(1, s.grease + s.greaseRate * dts);
+	if (s.pumping && !s.running && s.level >= s.onLevel) {
+		s.running = true;
+		change = "start";
+	} else if (s.running && (!s.pumping || s.level <= s.offLevel)) {
+		s.running = false;
+		change = "stop";
+	}
+	if (s.running)
+		s.level = Math.max(0, s.level - s.pumpRate * dts);
+	return change;
+};
+// something going down the drain (amount: of the basin - eg a flush's 0.03), and, from a kitchen sink, grease
+zero.core.Appliance.drain = function(name, amount, grease) {
+	const s = zero.core.Appliance.sewer(name);
+	s.level = Math.min(1, s.level + amount);
+	grease && (s.grease = Math.min(1, s.grease + grease));
+};
+zero.core.Appliance.backedUp = function(name) {
+	return zero.core.Appliance.sewer(name).level >= 1;
 };

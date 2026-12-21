@@ -1,6 +1,6 @@
 zero.core.Item = CT.Class({
 	CLASSNAME: "zero.core.Item",
-	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher", "driver", "hammerer"],
+	varieties: ["knocker", "smasher", "grabber", "flamer", "quest", "key", "tape", "food", "mopper", "wrencher", "driver", "hammerer", "plunger"],
 	_wreck: function(thing, variety) {
 		if (!thing) return;
 		var zcc = zero.core.current, sploder = zcc.sploder;
@@ -117,11 +117,27 @@ zero.core.Item = CT.Class({
 			pud = zero.core.current.room.getKind("puddle", hp, true), sc;
 		this.log("mop(): head at", hp.x.toFixed(0), hp.y.toFixed(0), hp.z.toFixed(0),
 			pud ? "- over " + pud.name : "- no puddle under it");
-		if (!pud) return this.stow();
+		if (!pud) return this.scoop(hp) || this.stow();
 		this.person.sfx("splash");
 		sc = pud.group.scale.x;
 		if (sc > oz.dry)
 			pud.drip(-Math.min(oz.sop, sc - oz.dry));
+	},
+	// (a mop, thrust - no puddle there) into an open grease trap (see zero.core.Appliance.GreaseTrap): a scoop of it
+	// out. (true: there was one)
+	scoop: function(hp) {
+		var per = this.person, trap = zero.core.current.room.getKind("greasetrap", hp, true), res;
+		if (!trap) return false;
+		res = trap.scoop();
+		if (res == "shut")
+			per.sayone(["the lid's shut", "i need to open it first"]);
+		else if (res == "clean")
+			per.sayone(["that's about as clean as it gets", "it's empty - well, emptyish"]);
+		else {
+			per.sfx("splash");
+			per.sayone(["ugh - grease", "that's disgusting", "one more scoop", "gross. but it's working"]);
+		}
+		return true;
 	},
 	// a wrench (see zero.base.items.wrench), thrust: whatever leaky appliance (see
 	// zero.core.Appliance.Leaker - a boiler, a sink...) its head's in stops leaking
@@ -147,6 +163,22 @@ zero.core.Item = CT.Class({
 			per.sayone(["the problem's not here", "nothing wrong with this part", "it must be the machine"]);
 		else
 			per.sayone(["it's working fine", "nothing wrong with that", "seems fine"]);
+	},
+	// a plunger (see zero.base.items.plunger), thrust: whatever clogged toilet, sink or tub (see
+	// zero.core.Appliance.Leaker.drainage()) its head's in is unclogged - unless the trouble's further down
+	plunge: function() {
+		var per = this.person, app = this.struck("unclog");
+		if (!app) return this.stow();
+		this.person.sfx("splash");
+		if (app.unclog())
+			per.sayone(["there it goes", "unclogged!", "*schlorp* - that did it", "it's draining"]);
+		else if (app.drainage() == "backed")
+			per.sayone(["it's not this one - it's backing up from below", "the whole building's backed up",
+				"it's coming back up - something's wrong downstairs"]);
+		else if (app.drainage() == "slow")
+			per.sayone(["it's still slow - that's grease, not a clog", "it's not clogged - just sluggish"]);
+		else
+			per.sayone(["it's draining fine", "nothing stuck in there", "seems clear"]);
 	},
 	// a hammer (see zero.base.items.hammer), thrust: the boards (see zero.core.Boards - a portal's
 	// or a gate's block) its head's at take a whack - a plank loosens, or comes off (and once
@@ -233,6 +265,7 @@ zero.core.Item = CT.Class({
 		this.wrencher && this.wrench();
 		this.driver && this.screw();
 		this.hammerer && this.hammer();
+		this.plunger && this.plunge();
 		if (this.flamer) {
 			if (this.opts.clicker && this.fire.quenched)
 				this.fire.ignite();

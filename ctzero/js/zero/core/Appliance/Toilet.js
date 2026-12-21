@@ -9,7 +9,11 @@ zero.core.Appliance.Toilet = CT.Class({
 	//   and would clip the tank this close to it
 	// - the flush handle is this.controls (a Toilet.Handle), so vu.clix's togglable flow
 	//   (touch controls -> controls.toggle()) works like the washer/dryer panel buttons
-	// - flush(): water level dips and refills while a swirl spins
+	// - flush(): water level dips and refills while a swirl spins - unless it's not draining (see
+	//   Leaker.drainage()): slow, it rises, and takes its time going back down; clogged, or backed up (the
+	//   building's ejector - see Appliance.Ejector), it rises to the rim and over - a spill, a stink (see
+	//   Leaker.spill()) - and stays up (murky, backed up), till it's plunged (see Item.plunge()) or the sewer's
+	//   draining again (see tick())
 	open: function(cb) {
 		this._lidUp = !this._lidUp;
 		this.sound("lid");
@@ -31,6 +35,9 @@ zero.core.Appliance.Toilet = CT.Class({
 			}, dip * 2);
 			return;
 		}
+		const dr = this.drainage();
+		if (dr) return this.blockedFlush(dr);
+		this.drained(oz.flushVolume);
 		this._flushing = true;
 		this.sound("flush");
 		this.setSwirl(0.6);
@@ -41,6 +48,51 @@ zero.core.Appliance.Toilet = CT.Class({
 			this._flushing = false;
 			this.setSwirl(0);
 		}, dip * 2 + hold);
+	},
+	// (a flush that won't go down - see flush())
+	blockedFlush: function(dr) {
+		const oz = this.opts, water = this.water;
+		this._flushing = true;
+		this.sound("flush");
+		this.setSwirl(0.3);
+		if (dr == "slow") { // (up - and slowly, back down)
+			this.drained(oz.flushVolume);
+			water.slides({ position: { y: oz.waterLevel + 4 } }, () => {
+				this.sound("drip"); // (a gurgle)
+				water.slides({ position: { y: oz.waterLevel } }, () => {
+					this._flushing = false;
+					this.setSwirl(0);
+				}, oz.slowDrain * 1000);
+			}, 1500);
+			return;
+		}
+		this._high = true;
+		dr == "backed" && this.setMurk(true);
+		water.slides({ position: { y: oz.seatHeight - 1 } }, () => { // (to the rim - and over)
+			this.sound("drip");
+			this.spill(oz.spillAmount);
+			this._flushing = false;
+			this.setSwirl(0);
+		}, 2000);
+	},
+	setMurk: function(murky) { // (backed up: what's coming up isn't clean)
+		this.water.material.color.setHex(murky ? 0x7a6a40 : 0x7fb6d6);
+	},
+	// down at last (plunged, or the sewer's draining again: see tick())
+	recede: function() {
+		this._high = false;
+		this._flushing = true;
+		this.sound("flush");
+		this.setSwirl(0.6);
+		this.drained(this.opts.flushVolume);
+		this.water.slides({ position: { y: this.opts.waterLevel } }, () => {
+			this._flushing = false;
+			this.setSwirl(0);
+			this.setMurk(false);
+		}, 2500);
+	},
+	onUnclog: function() {
+		this._high && !this._flushing && this.drainage() != "backed" && this.recede();
 	},
 	onWater: function(open) { // (its main back on: the tank (and the bowl) fill back up)
 		if (!open || !this._dry) return;
@@ -54,6 +106,11 @@ zero.core.Appliance.Toilet = CT.Class({
 	},
 	tick: function(dts) {
 		this._flushing && this.water && this.water.adjust("rotation", "z", this.opts.swirlSpeed * dts, true);
+		if (this._high && !this._flushing && (this._checked = (this._checked || 0) + dts) > 1) { // (now and then: draining yet?)
+			this._checked = 0;
+			const dr = this.drainage();
+			dr ? (dr == "backed" && this.setMurk(true)) : this.recede();
+		}
 	},
 	onremove: function() { // overrides Leaker's - so also do its cleanup (drip timer, ambience)
 		this.unregTicker();
@@ -152,7 +209,11 @@ zero.core.Appliance.Toilet = CT.Class({
 			tankWidth: 34,
 			tankHeight: 30,
 			tankDepth: 14,
-			swirlSpeed: 6 // radians/sec while flushing
+			swirlSpeed: 6, // radians/sec while flushing
+			flushVolume: 0.03, // (of its sewer's basin - see Appliance.drain())
+			slowDrain: 8, // (seconds - a slow one's, back down after a flush)
+			spillAmount: 0.7, // (its spill's spread, each time it overflows - see Leaker.spill())
+			spillAt: [0, 0, 30] // (out in front of the bowl)
 		}, this.opts);
 		this.onReady(this.regTicker);
 	}

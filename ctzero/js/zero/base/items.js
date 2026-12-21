@@ -239,6 +239,35 @@ zero.base.items = {
 			}]
 		}]
 	},
+	plunger: { // a red rubber cup on a wooden handle, held like a mop (cup down, out front) - thrust it into a clogged
+		// toilet, sink or tub (see Appliance.Leaker.drainage()) and the clog's gone (see Item.plunge())
+		variety: "plunger",
+		thrust: "mop", // (a push, down and forward - see zero.core.Thruster.thrusters.arms)
+		rest: { lean: true, foot: 37, span: 67 }, // (leaning on a shelf, cup down: its rim, to its handle's end)
+		cylinderGeometry: [1.1, 1.1, 60, 8],
+		rotation: [P2 + 0.48, 0, 0], // (down and forward)
+		position: [0, -10, 14],
+		material: { color: "#a8824e", shininess: 25 },
+		parts: [{
+			name: "head",
+			position: [0, 30, 0],
+			parts: [{
+				name: "cup", // (its dome at the handle - open at the far end)
+				halfSphere: 7,
+				sphereSegs: 16,
+				scale: [1, 1, 1],
+				position: [0, 7, 0],
+				rotation: [Math.PI, 0, 0],
+				material: { color: "#a01c18", shininess: 50, side: THREE.DoubleSide }
+			}, {
+				name: "lip",
+				torusGeometry: [6.8, 0.6, 6, 18],
+				position: [0, 7, 0],
+				rotation: [P2, 0, 0],
+				material: { color: "#8a1814", shininess: 50 }
+			}]
+		}]
+	},
 	pitchfork: { // a devil's: a dark shaft, upright at the side (arm down, its foot's just off the floor), and
 		// three barbed tines up top
 		cylinderGeometry: [0.8, 0.8, 100, 8],

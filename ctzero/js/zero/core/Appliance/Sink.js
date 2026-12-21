@@ -190,17 +190,44 @@ zero.core.Appliance.Sink = CT.Class({
 	// water level eases toward full (running) or empty (off) at fillTime / drainTime
 	// (seconds for a full rise), per tick rather than via slides() - so toggling mid-fill or
 	// mid-drain just reverses from wherever it is. stays visible while draining, only
-	// fading out over the last fifth of its depth
+	// fading out over the last fifth of its depth. and how it drains (see Leaker.drainage(),
+	// checked now and then): slow (drainTime, times slowness); clogged, it doesn't - running, it
+	// fills to the brim (see _brim), and over (see Leaker.spill()); backed up
+	// (its sewer's full - see Appliance.Ejector), likewise - and murky water comes up the drain
+	// (backflow: of its rise), even with the faucet off. what goes down goes to its sewer
 	tick: function(dts) {
 		if (!this.pool || !this.isReady()) return;
-		const rise = this._poolRise, target = this._flow ? rise : 0;
+		const oz = this.opts, rise = this._poolRise;
+		if ((this._checked = (this._checked || 0) + dts) > 1) {
+			this._checked = 0;
+			this._drainage = this.drainage();
+			this.setMurk(this._drainage == "backed");
+		}
+		const dr = this._drainage, stuck = dr == "clogged" || dr == "backed",
+			top = stuck ? this._brim : rise,
+			target = this._flow ? top : (dr == "backed") ? rise * oz.backflow : stuck ? this._level : 0;
+		if (this._flow) {
+			stuck || this.drained(oz.flowVolume * dts);
+			if (stuck && this._level >= top) { // (over the brim)
+				this.spill(oz.spillRate * dts);
+				if (Date.now() > (this._splashed || 0)) {
+					this.sound("drip");
+					this._splashed = Date.now() + 2000 + Math.random() * 2000;
+				}
+			}
+		}
 		if (this._level == target) return;
-		if (this._flow)
-			this._level = Math.min(target, this._level + dts * rise / this._fillTime);
+		if (this._level < target)
+			this._level = Math.min(target, this._level + dts * rise / (this._flow ? this._fillTime : oz.backflowTime));
 		else
-			this._level = Math.max(0, this._level - dts * rise / this._drainTime);
+			this._level = Math.max(target, this._level - dts * rise / (this._drainTime * (dr == "slow" ? oz.slowness : 1)));
 		this.pool.adjust("position", "y", this._poolY + this._level);
-		this.pool.material.opacity = 0.7 * (this._flow ? 1 : Math.min(1, this._level / (rise * 0.2)));
+		this.pool.material.opacity = 0.7 * ((this._flow || stuck) ? 1 : Math.min(1, this._level / (rise * 0.2)));
+	},
+	setMurk: function(murky) { // (backed up: what's coming up isn't clean)
+		if (this._murky == murky) return;
+		this._murky = murky;
+		this.pool.material.color.setHex(murky ? 0x7a6a40 : (this._poolColor || 0x7fb6d6));
 	},
 	onremove: function() { // overrides Leaker's - so also do its cleanup (drip timer, ambience)
 		this.unregTicker();
@@ -222,6 +249,8 @@ zero.core.Appliance.Sink = CT.Class({
 			fy = lay.deckTop + d.faucetHeight, tip = d.spoutLength - 0.5,
 			chrome = { color: 0xcccccc, shininess: 120 };
 		this._poolY = lay.bot + 0.3;
+		this._poolColor = d.poolColor;
+		this._brim = d.basinDepth ? d.basinDepth * 0.85 : d.poolRise * oz.brim; // (how full it gets, not draining)
 		this._poolRise = d.poolRise;
 		this._fillTime = d.fillTime || 3;
 		this._drainTime = d.drainTime || Math.max(3, d.poolRise / 2);
@@ -275,6 +304,13 @@ zero.core.Appliance.Sink = CT.Class({
 		this.opts = CT.merge(opts, {
 			ambon: false,
 			ambients: ["faucet"],
+			slowness: 6, // (a slow drain's, over its drainTime)
+			brim: 1.8, // (a clogged one fills to most of its basinDepth - or, without one, this much of its pool's rise - then spills over)
+			backflow: 0.35, // (backed up, what comes up the drain - of its rise)
+			backflowTime: 20, // (seconds - to come up a whole rise)
+			flowVolume: 0.0015, // (of its sewer's basin, a second, running - see Appliance.drain())
+			spillRate: 0.15, // (its spill's spread, a second, overflowing - see Leaker.spill())
+			spillAt: [0, 0, 30],
 			audroot: "zero.core.Appliance"
 		}, this.opts); // NB: no style-dependent defaults here (see note up top) - poolRise etc live in styles
 		this.onReady(this.regTicker);
