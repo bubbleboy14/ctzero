@@ -429,6 +429,36 @@ zero.core.Appliance.heating = function(name) {
 	return h;
 };
 
+// hot water: another network (like heating()) - a water heater's (see WaterHeater), by name (opts.hot - default
+// "building"), in any zone: on (it's heating: powered, switched on, not shorting - as of when its zone was last loaded:
+// it carries on that way), switched (its own switch - kept for the session) and temp (the tank's - 0, cold, to 1:
+// heating up while it's on, slowly cooling while it isn't - caught up by time whenever it's asked for). the hot taps
+// (sinks, tubs - see Sink.hotness()) run as hot as it is. (it starts out on, and hot - till a water heater says
+// otherwise: switched off, shorting, its circuit off)
+zero.core.Appliance.hots = {};
+zero.core.Appliance.hotDefaults = {
+	on: true,
+	temp: 1,
+	warmRate: 1 / 180, // (cold to hot: three minutes)
+	coolRate: 1 / 600 // (hot to cold: ten - a tank holds its heat a while)
+};
+zero.core.Appliance.hotwater = function(name) {
+	name = name || "building";
+	const hs = zero.core.Appliance.hots, now = Date.now();
+	let h = hs[name];
+	if (!h)
+		h = hs[name] = CT.merge({ name: name, at: now }, zero.core.Appliance.hotDefaults);
+	const dts = (now - h.at) / 1000;
+	h.at = now;
+	h.temp = h.on ? Math.min(1, h.temp + dts * h.warmRate) : Math.max(0, h.temp - dts * h.coolRate);
+	return h;
+};
+// how something feels (temp: 0, cold, to 1, hot) - a line for a person to say (see WaterHeater.feel(), Sink.feel())
+zero.core.Appliance.feels = function(temp, lines) {
+	const i = temp < 0.2 ? 0 : temp < 0.5 ? 1 : temp < 0.85 ? 2 : 3;
+	zero.core.current.person && zero.core.current.person.sayone(lines[i]);
+};
+
 // air: another network (like heating()) - an air handler's (see AirHandler), by name (opts.air - default
 // "building"), in any zone: on (it's running: powered, switched on, not shorting - as of when its zone was last
 // loaded: it carries on that way), switched (its own switch - kept for the session) and dirt (its filter's: 0,

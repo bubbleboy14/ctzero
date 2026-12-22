@@ -187,6 +187,37 @@ zero.core.Appliance.Sink = CT.Class({
 	onWater: function() {
 		this.setFlow();
 	},
+	// how hot its hot tap runs (0 to 1): its water heater's tank (see Appliance.hotwater() - opts.hot: its name, false:
+	// no hot water at all) - none, its main's shut
+	hotness: function() {
+		const hot = this.opts.hot;
+		return (hot === false || !this.watered()) ? 0 : zero.core.Appliance.hotwater(hot).temp;
+	},
+	feel: function() { // (its button: a hand under the tap)
+		const per = zero.core.current.person;
+		if (!this.watered())
+			return per && per.sayone(["nothing comes out - is the water off?", "dry. the water's off somewhere"]);
+		this._flow || this.toggle(); // (on, to feel it)
+		this.controls && this.controls.pivot && this.controls.pivot.adjust("rotation", "x", 0.5);
+		zero.core.Appliance.feels(this.hotness(), [
+			["brr - ice cold. no hot water at all", "freezing! the hot water's out", "cold - it's just not warming up"],
+			["lukewarm, at best", "barely warm - is the water heater off?", "tepid. not much hot water left"],
+			["warm - not very hot", "warm enough, i guess", "it's warm"],
+			["ow - hot!", "nice and hot", "steaming hot"]]);
+	},
+	buttons: function() { // (see vu.clix.register())
+		const per = zero.core.current.person;
+		return [CT.dom.button("feel the water", () => per.touch(this, this.feel))];
+	},
+	steam: function(dts) { // (running hot: steam off the water - the hotter, the more; see the steam part)
+		const st = this.steamer;
+		if (!st || !st.isReady()) return;
+		st.tick(dts);
+		if (!this._flow || (this._steamed = (this._steamed || 0) + dts) < 0.5) return;
+		this._steamed = 0;
+		const h = this.hotness();
+		h > 0.45 && st.release(Math.round(1 + 5 * (h - 0.45) / 0.55), this._here);
+	},
 	// water level eases toward full (running) or empty (off) at fillTime / drainTime
 	// (seconds for a full rise), per tick rather than via slides() - so toggling mid-fill or
 	// mid-drain just reverses from wherever it is. stays visible while draining, only
@@ -197,6 +228,7 @@ zero.core.Appliance.Sink = CT.Class({
 	// (backflow: of its rise), even with the faucet off. what goes down goes to its sewer
 	tick: function(dts) {
 		if (!this.pool || !this.isReady()) return;
+		this.steam(dts);
 		const oz = this.opts, rise = this._poolRise;
 		if ((this._checked = (this._checked || 0) + dts) > 1) {
 			this._checked = 0;
@@ -286,6 +318,22 @@ zero.core.Appliance.Sink = CT.Class({
 				material: chrome
 			}]
 		});
+		pz.push({ // steam, rising off the water (running hot - see steam())
+			name: "steamer",
+			kind: "particles",
+			thing: "Particles",
+			position: [bx, lay.bot + 3, lay.bz],
+			drip: false,
+			count: 30,
+			size: 1.5,
+			sizeVariance: 1.5,
+			velocity: [0, 10, 0],
+			velVariance: [3, 3, 3],
+			opacity: 0.22, // (a wisp)
+			dissolve: 0.12,
+			grow: 1.2, // (spreading as it rises)
+			pmat: { opacity: 0, alphaTest: 0.02, color: 0xf4f6f8, transparent: true, side: THREE.DoubleSide, depthWrite: false }
+		});
 		pz.push({ // falls from the spout tip to the basin bottom
 			name: "stream",
 			cylinderGeometry: [0.6, 0.8, fy - 2.5 - lay.bot, 8],
@@ -313,6 +361,7 @@ zero.core.Appliance.Sink = CT.Class({
 			spillAt: [0, 0, 30],
 			audroot: "zero.core.Appliance"
 		}, this.opts); // NB: no style-dependent defaults here (see note up top) - poolRise etc live in styles
+		this._here = new THREE.Vector3(); // (steam: released at its own spot - see the steamer part)
 		this.onReady(this.regTicker);
 	}
 }, zero.core.Appliance.Leaker);
