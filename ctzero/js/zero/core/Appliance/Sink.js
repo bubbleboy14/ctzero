@@ -348,6 +348,7 @@ zero.core.Appliance.Sink = CT.Class({
 			position: lay.leverAt || [fx, fy, fz], // (leverAt, leverRotation: a style's own - eg a shower's valve, on the wall)
 			rotation: lay.leverRotation || [0, yaw, 0]
 		}));
+		lay.after && lay.after(pz, d); // (a style's own touches to the shared bits - eg a hot tub's steam, all over it)
 	},
 	init: function(opts) {
 		this.opts = CT.merge(opts, {

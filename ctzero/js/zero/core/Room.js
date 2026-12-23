@@ -6,15 +6,15 @@ zero.core.Room = CT.Class({
 	},
 	_tickers: [],
 	_electrical: ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"],
-	_fixtures: ["gate", "sink", "toilet", "bathtub", "shower", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator", "vent", "gym", "incinerator", "carpentry", "mirror", "sign", "planter", "aquarium", "paperroll"], // unpowered built-ins - environment.fixtures{}
+	_fixtures: ["gate", "sink", "toilet", "bathtub", "shower", "hottub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator", "vent", "gym", "incinerator", "carpentry", "mirror", "sign", "planter", "aquarium", "paperroll"], // unpowered built-ins - environment.fixtures{}
 	_fixnames: { gate: "door" }, // name prefix if not the kind (avoids clashing w/ electrical gateN)
 	_structural: ["obstacle", "floor", "wall", "ramp", "stairs", "curtain", "boulder", "stala", "clutter"],
 	_surfaces: ["obstacle", "floor", "ramp", "stairs", "boulder", "stala", "elevator", "carpentry"],
-	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "greasetrap", "grinder", "dehumidifier", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "watermain", "radiator", "gym", "incinerator", "carpentry", "planter", "aquarium"],
+	_bumpers: ["wall", "obstacle", "boulder", "stala", "gate", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "greasetrap", "grinder", "dehumidifier", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "hottub", "watermain", "radiator", "gym", "incinerator", "carpentry", "planter", "aquarium"],
 	_wallers: ["ramp", "elevator"],
 	_wallerers: ["wall", "gate"],
-	_controllable: ["elevator", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "shower", "watermain"],
-	_togglable: ["waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "shower", "watermain"],
+	_controllable: ["elevator", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "shower", "hottub", "watermain"],
+	_togglable: ["waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "washer", "dryer", "microwave", "oven", "toaster", "toilet", "sink", "bathtub", "shower", "hottub", "watermain"],
 	_usable: ["computer", "vcr", "radiator", "vent", "gym"],
 	_openable: ["gate", "chutehatch", "ejector", "airhandler", "incinerator", "greasetrap", "dehumidifier", "washer", "dryer", "fridge", "microwave", "oven", "toaster", "toilet"],
 	_interactives: {
@@ -700,6 +700,8 @@ zero.core.Room = CT.Class({
 			pbase.subclass = zca.GreaseTrap;
 		else if (cat == "floordrain")
 			pbase.subclass = zca.FloorDrain;
+		else if (cat == "hottub")
+			pbase.subclass = zca.HotTub;
 		else
 			pbase.subclass = zca[CT.parse.capitalize(cat)];
 		if (typeof i != "number")

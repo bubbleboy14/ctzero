@@ -40,3 +40,4 @@ CT.require("zero.core.Appliance.Toilet");
 CT.require("zero.core.Appliance.Sink");
 CT.require("zero.core.Appliance.Bathtub");
 CT.require("zero.core.Appliance.Shower");
+CT.require("zero.core.Appliance.HotTub");
