@@ -114,6 +114,7 @@ zero.core.Doer = CT.Class({
 		mount: function(mount, cb, instant) {
 			var p = this.person, b = p.body;
 			instant && b.setPositioners(mount.position(), false, true);
+			mount.onmount && mount.onmount(p); // (eg a boat's: the rider, aboard)
 			mount.rider = p;
 			b.riding = mount;
 			zero.core.camera.angle("behind", null, null, true);
@@ -125,9 +126,13 @@ zero.core.Doer = CT.Class({
 		dismount: function(mount) {
 			var bod = this.person.body;
 			delete bod.riding;
+			const land = mount.landing && mount.landing(); // (eg a boat's: the nearest shore)
 			mount.unmount();
 			zero.core.camera.angle("preferred");
-			bod.adjust("position", "y", mount.position().y);
+			if (land)
+				bod.setPositioners(land, false, true);
+			else
+				bod.adjust("position", "y", mount.position().y);
 		}
 	},
 	givers: {

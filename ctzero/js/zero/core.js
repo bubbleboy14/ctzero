@@ -52,6 +52,7 @@ CT.require("zero.core.Mirror");
 CT.require("zero.core.Sign");
 CT.require("zero.core.PaperRoll");
 CT.require("zero.core.Pool");
+CT.require("zero.core.Boat");
 CT.require("zero.core.Room");
 CT.require("zero.core.Book");
 CT.require("zero.core.Tape");

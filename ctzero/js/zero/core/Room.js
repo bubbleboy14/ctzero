@@ -70,7 +70,7 @@ zero.core.Room = CT.Class({
 		this.perMenagerie(function(men) {
 			mounts = mounts.concat(men.mounts());
 		});
-		return mounts;
+		return mounts.concat(this.objects.filter(o => o.opts.mount)); // (and the rest - eg boats: see zero.core.Boat)
 	},
 	getMount: function(name) {
 		for (var mount of this.getMounts())
@@ -327,6 +327,8 @@ zero.core.Room = CT.Class({
 	},
 	ebound: function(spr, bod) {
 		if (!bod.group || !bod.radii || !this.isReady()) return;
+		if (bod.riding && bod.riding.opts.free) // (its mount keeps itself in bounds - eg a boat, on its water: see zero.core.Boat)
+			return bod.obstructed[spr.name] = null;
 		var p = zero.core.util.posser(bod.placer.position),
 			sprax = bod.positioner2axis(spr.name);
 		p[sprax] = spr.target;
