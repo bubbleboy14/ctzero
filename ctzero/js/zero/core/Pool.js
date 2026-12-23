@@ -118,7 +118,8 @@ zero.core.Pool = CT.Class({
 			thing: "Light",
 			kind: "lighting",
 			variety: "point",
-			color: oz.glow
+			color: oz.glow,
+			distance: oz.glowDistance // (its reach - unset, unlimited: it lights everything)
 		});
 		oz.smoke && partz.push({
 			name: "smoke",

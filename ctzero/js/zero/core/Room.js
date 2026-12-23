@@ -482,8 +482,8 @@ zero.core.Room = CT.Class({
 		this._assembled.objects -= 1;
 		this.detach(obj.name);
 	},
-	getObjects: function(secondaries) {
-		var obz = this.objects;
+	getObjects: function(secondaries) { // (the zone's own - not the environment's built in ones: see _builtins)
+		var obz = this.objects.filter(o => !o.opts.builtin);
 		return secondaries ? obz : obz.filter(o => !o.opts.secondary);
 	},
 	clear: function(retain_lights, unload) {
@@ -515,6 +515,7 @@ zero.core.Room = CT.Class({
 	},
 	clearObjects: function() {
 		this.opts.objects.forEach(this.removeObject);
+		this._builtins.forEach(this.removeObject);
 	},
 	unload: function() {
 		this.log("UNLOADING!");
@@ -535,6 +536,7 @@ zero.core.Room = CT.Class({
 		opts.lights.forEach(this.addLight);
 		opts.cameras.forEach(this.addCamera);
 		opts.objects.forEach(this.addObject);
+		this._builtins.forEach(this.addObject);
 	},
 	addEnv: function(ename) {
 		var thaz = this;
@@ -920,6 +922,10 @@ zero.core.Room = CT.Class({
 			shadows: false
 		});
 		this.setShadows(opts.shadows);
+		// the environment's own objects (eg styx's river - a Pool: swum in, so it's an object - see within()), added
+		// after the zone's own (whose objects[] would otherwise win the merge above) - built in: not the zone's
+		// furnishings (the builders leave them be - see opts.builtin), never saved
+		this._builtins = ((eopts && eopts.objects) || []).map(o => CT.merge({ builtin: true }, o));
 		this.shelled = !!opts.stripset;
 		if (opts.outside && !this.shelled) {
 			opts.material.transparent = true;
