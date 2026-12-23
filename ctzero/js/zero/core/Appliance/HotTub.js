@@ -1,7 +1,7 @@
 zero.core.Appliance.HotTub = CT.Class({
 	CLASSNAME: "zero.core.Appliance.HotTub",
 	// a hot tub - a Sink with a hottub style, but always full (to its waterline, while its main's open): its control
-	// (a lit button on the rim's control panel - see HotTub.Button) runs the jets - bubbles all over, a churning
+	// (a lit button on the rim's control panel - see HotTub.Button) runs the jets - bubbles all over, a bubbling
 	// sound, more steam. hot or cold with its water heater (see Appliance.hotwater() - steams whenever it's hot, jets
 	// or not; "feel the water"). a cedar skirt, an acrylic shell with benches round the inside, a lip all round, a
 	// step up at the front, underwater lights. front faces local +z (the step). like Sink, position is the BASE
@@ -88,7 +88,7 @@ zero.core.Appliance.HotTub = CT.Class({
 	setFlow: function() {
 		this._flow = this._on && this.watered(); // (the jets)
 		this.stream.material.opacity = 0;
-		this.ambience(this._flow ? "washer" : null); // (a churning)
+		this.ambience(this._flow ? "bubbles" : null); // (churning, bubbling)
 		this.controls && this.controls.light && this.controls.light(this._flow);
 	},
 	toggle: function() {
@@ -136,7 +136,7 @@ zero.core.Appliance.HotTub = CT.Class({
 	},
 	init: function(opts) {
 		this.opts = CT.merge(opts, {
-			ambients: ["washer"],
+			ambients: ["bubbles"],
 			steaminess: 1
 		}, this.opts);
 		const d = this.opts, il = (d.length || 190) / 2 - (d.wallThickness || 8), iw = (d.width || 190) / 2 - (d.wallThickness || 8);
