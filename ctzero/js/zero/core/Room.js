@@ -796,12 +796,12 @@ zero.core.Room = CT.Class({
 				side: THREE.BackSide
 			}
 		});
-		opts.fog && opts.parts.push({
+		opts.fog && opts.parts.push(CT.merge({
 			name: "fog",
 			kind: "particles",
 			thing: "Particles",
 			bounder: this
-		});
+		}, opts.fogOpts)); // (over its preset - eg a thin, dark haze)
 		opts.rain && opts.parts.push({
 			name: "rain",
 			kind: "particles",

@@ -121,23 +121,25 @@ zero.core.Pool = CT.Class({
 			color: oz.glow,
 			distance: oz.glowDistance // (its reach - unset, unlimited: it lights everything)
 		});
-		oz.smoke && partz.push({
+		oz.smoke && partz.push(CT.merge({ // (opts.smokeOpts, fogOpts: over these, and their presets)
 			name: "smoke",
 			kind: "particles",
-			thing: "Particles",
+			thing: "Particles"
+		}, oz.smokeOpts, {
 			size: 30,
 			count: 8,
 			velVariance: [10, 2, 10],
 			posVariance: [200, 0, 200],
 			rotation: [Math.PI / 2, 0, 0]
-		});
-		oz.fog && partz.push({
+		}));
+		oz.fog && partz.push(CT.merge({
 			name: "fog",
 			kind: "particles",
-			thing: "Particles",
+			thing: "Particles"
+		}, oz.fogOpts, {
 			count: 3,
 			rotation: [Math.PI / 2, 0, 0]
-		});
+		}));
 		if (!oz.lava) { // lava doesn't reflect
 			partz.push({
 				thing: "Reflector",

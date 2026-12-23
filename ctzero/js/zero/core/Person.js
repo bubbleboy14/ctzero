@@ -399,7 +399,7 @@ zero.core.Person = CT.Class({
 		var _ = this._, cb = _.postchase, b = this.body;
 		if (!b || b.removed || !_.chased || _.chased.removed)
 			this.unchase();
-		else if (zero.core.util.touching(b, _.chased, 20)) {
+		else if (zero.core.util.touching(b, _.chased, 20) || this.obstruction() == _.chased) { // (bumping into it: got there - eg a boat)
 			this.unchase();
 			cb && cb();
 		} else if (this.obstruction())

@@ -85,11 +85,11 @@ zero.core.Fire = CT.Class({
 			})
 		});
 		for (variety of ["sparks", "smoke"]) {
-			oz[variety] && oz.parts.push({
+			oz[variety] && oz.parts.push(CT.merge({ // (opts.sparksOpts, smokeOpts: over their presets - eg a darker smoke)
 				name: variety,
 				kind: "particles",
 				thing: "Particles"
-			});
+			}, oz[variety + "Opts"]));
 		}
 		oz.shine && oz.parts.push({
 			name: "shine",
