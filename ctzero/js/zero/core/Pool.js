@@ -103,7 +103,7 @@ zero.core.Pool = CT.Class({
 			};
 			if (oz.lava)
 				bubopts.pmatColor = 0xff0000;
-			partz.push(bubopts);
+			partz.push(CT.merge(oz.bubblesOpts, bubopts)); // (opts.bubblesOpts: over its preset - eg fewer)
 		}
 		oz.creatures && partz.push({
 			within: this,
