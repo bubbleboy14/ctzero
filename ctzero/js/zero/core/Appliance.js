@@ -317,7 +317,7 @@ zero.core.Appliance = CT.Class({
 }, zero.core.Thing);
 
 zero.core.Appliance.varieties = ["panel", "bulb", "gate", "elevator", "computer", "waterheater", "boiler", "generator", "hoist", "compactor", "sump", "ejector", "airhandler", "grinder", "dehumidifier", "meter", "washer", "dryer", "fan", "fridge", "microwave", "oven", "toaster", "vcr"]; // electrical
-zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator", "vent", "gym", "incinerator"]; // unpowered built-ins (see Room._fixtures)
+zero.core.Appliance.fixtures = ["gate", "sink", "toilet", "bathtub", "shower", "drip", "watermain", "chutehatch", "greasetrap", "floordrain", "radiator", "vent", "gym", "incinerator"]; // unpowered built-ins (see Room._fixtures)
 zero.core.Appliance.kinds = function() { // everything built as an Appliance, either way
 	const zca = zero.core.Appliance;
 	return zca.varieties.concat(zca.fixtures.filter(f => !zca.varieties.includes(f)));
@@ -328,7 +328,7 @@ zero.core.Appliance.containers = ["fridge", "microwave", "oven", "toaster"]; // 
 // shut for the session (main name -> true) - and what's on them (plumbed: they've got water only
 // while theirs is open - see Appliance.watered()), in any zone
 zero.core.Appliance.mains = {};
-zero.core.Appliance.plumbed = ["sink", "bathtub", "toilet", "washer", "waterheater", "drip"];
+zero.core.Appliance.plumbed = ["sink", "bathtub", "shower", "toilet", "washer", "waterheater", "drip"];
 zero.core.Appliance.watered = function(main) {
 	return !zero.core.Appliance.mains[main || "building"];
 };

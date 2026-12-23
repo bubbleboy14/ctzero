@@ -181,7 +181,7 @@ zero.core.Appliance.Sink = CT.Class({
 	},
 	setFlow: function() { // (on - and its water main's open: see Appliance.watered())
 		this._flow = this._on && this.watered();
-		this.stream.material.opacity = this._flow ? 0.6 : 0;
+		this.stream.material.opacity = this._flow ? (this.opts.streamOpacity || 0.6) : 0;
 		this.ambience(this._flow ? "faucet" : null);
 	},
 	onWater: function() {
@@ -216,7 +216,7 @@ zero.core.Appliance.Sink = CT.Class({
 		if (!this._flow || (this._steamed = (this._steamed || 0) + dts) < 0.5) return;
 		this._steamed = 0;
 		const h = this.hotness();
-		h > 0.45 && st.release(Math.round(1 + 5 * (h - 0.45) / 0.55), this._here);
+		h > 0.45 && st.release(Math.round((1 + 5 * (h - 0.45) / 0.55) * (this.opts.steaminess || 1)), this._here);
 	},
 	// water level eases toward full (running) or empty (off) at fillTime / drainTime
 	// (seconds for a full rise), per tick rather than via slides() - so toggling mid-fill or
@@ -278,7 +278,8 @@ zero.core.Appliance.Sink = CT.Class({
 			d = CT.merge(oz, style.defaults), // style defaults only fill in what's unset
 			lay = style.build(d, pz, shad, P2), bx = lay.bx || 0,
 			fx = lay.deckX || 0, fz = lay.deckZ, yaw = lay.faucetYaw || 0,
-			fy = lay.deckTop + d.faucetHeight, tip = d.spoutLength - 0.5,
+			fy = lay.spoutY || (lay.deckTop + d.faucetHeight), tip = d.spoutLength - 0.5, // (spoutY: a style's own - eg a shower's arm, off the wall)
+			sr = d.streamRadius || [0.6, 0.8],
 			chrome = { color: 0xcccccc, shininess: 120 };
 		this._poolY = lay.bot + 0.3;
 		this._poolColor = d.poolColor;
@@ -300,7 +301,7 @@ zero.core.Appliance.Sink = CT.Class({
 			rotation: [-P2, 0, 0],
 			material: { color: d.poolColor || 0x7fb6d6, transparent: true, opacity: 0, shininess: 100 }
 		}));
-		pz.push({
+		lay.noFaucet || pz.push({ // (noFaucet: a style without one - eg a shower: its arm's off the wall)
 			name: "faucet",
 			cylinderGeometry: [1.8, 2.4, d.faucetHeight, 16],
 			position: [fx, lay.deckTop + d.faucetHeight / 2, fz],
@@ -336,7 +337,7 @@ zero.core.Appliance.Sink = CT.Class({
 		});
 		pz.push({ // falls from the spout tip to the basin bottom
 			name: "stream",
-			cylinderGeometry: [0.6, 0.8, fy - 2.5 - lay.bot, 8],
+			cylinderGeometry: [sr[0], sr[1], fy - 2.5 - lay.bot, 12],
 			position: [fx + Math.sin(yaw) * tip, (fy - 2.5 + lay.bot) / 2, fz + Math.cos(yaw) * tip],
 			material: { color: 0xbfe0f2, transparent: true, opacity: 0, shininess: 100 }
 		});
@@ -344,8 +345,8 @@ zero.core.Appliance.Sink = CT.Class({
 			name: "controls",
 			subclass: zero.core.Appliance.Sink.Lever,
 			sink: this,
-			position: [fx, fy, fz],
-			rotation: [0, yaw, 0]
+			position: lay.leverAt || [fx, fy, fz], // (leverAt, leverRotation: a style's own - eg a shower's valve, on the wall)
+			rotation: lay.leverRotation || [0, yaw, 0]
 		}));
 	},
 	init: function(opts) {
