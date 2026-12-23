@@ -906,8 +906,30 @@ zero.core.Room = CT.Class({
 		this.opts.receiveShadow = shouldShad;
 		camera.setShadows(shouldShad);
 	},
+	// a zone's default lights (from the config, or the server's - zones get them when created: ctone spawners.room())
+	_stockLights: [{
+		variety: "ambient"
+	}, {
+		variety: "directional",
+		color: 0xcccccc,
+		intensity: 0.8,
+		position: [0.5, 0.5, 0.1]
+	}, {
+		variety: "directional",
+		color: 0xeeeeee,
+		position: [-1, 1, -0.3]
+	}],
+	// unset lights: none, or just the stock ones - not chosen (see init(): an environment's lights apply instead)
+	stockLights: function(lz) {
+		if (!lz || !lz.length) return true;
+		const key = l => JSON.stringify(l.map(i => [i.variety, i.color || null, i.intensity || null, i.position || null])),
+			cfg = core.config.ctzero.room, k = key(lz);
+		return [this._stockLights, cfg && cfg.lights].some(s => s && s.length && key(s) == k);
+	},
 	init: function(opts) {
 		var eopts = opts.environment && CT.require("environments." + opts.environment, true);
+		if (eopts && eopts.lights && eopts.lights.length && this.stockLights(opts.lights)) // (its lights - copied: the
+			opts = CT.merge({ lights: JSON.parse(JSON.stringify(eopts.lights)) }, opts); // zone builder edits them, saving them to the zone)
 		this.opts = opts = CT.merge({
 			material: CT.merge(opts.material, eopts && eopts.material)
 		}, opts, eopts, this.opts, {

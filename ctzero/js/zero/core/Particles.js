@@ -92,6 +92,7 @@ zero.core.Particles = CT.Class({
 				grow: oz.grow,
 				pulse: oz.pulse,
 				material: oz.pmat,
+				matcat: oz.matcat, // (eg Lambert: matte, lit per vertex - cheap - see base.particles smoke, fog)
 				matinstance: this.getMat(i),
 				bounder: oz.bounder,
 				stripset: oz.pstrip,

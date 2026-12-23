@@ -173,6 +173,7 @@ zero.base.particles = {
 		}
 	},
 	smoke: {
+		matcat: "Lambert", // (matte - Phong's highlights make puffs look like glass bubbles - and cheaper)
 		count: 4,
 		size: 10,
 		sizeVariance: 10,
@@ -249,6 +250,7 @@ zero.base.particles = {
 		}
 	},
 	fog: {
+		matcat: "Lambert", // (matte - Phong's highlights make puffs look like glass bubbles - and cheaper)
 		count: 6,
 //		drip: true,
 //		grow: 0.02,
