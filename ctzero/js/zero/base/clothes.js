@@ -783,6 +783,26 @@ zero.base.clothes.head = { // hats
 			material: { color: 0x5a5e62, shininess: 50, specular: 0x666666 }
 		}]
 	},
+	hood: { // a reaper's: deep and black - a cowl over the head, open at the face (the face in its shadow), down under the
+		// jaw; and a high collar round the neck, closed all round, flaring down to the reaper cloak's (see neck)
+		parts: [{
+			name: "cowl",
+			sphereGeometry: 1,
+			sphereSegs: 28,
+			geoPhiStart: Math.PI / 2 + 0.95, // (open in front: +z is phi PI / 2 - the gap's 1.9 wide)
+			geoPhiLength: 2 * Math.PI - 1.9,
+			geoThetaLength: 2.6, // (down under the jaw, closing in toward the neck)
+			position: [0, 7.6, 0.4],
+			scale: [10.2, 11.6, 11.2],
+			material: { color: 0x141215, shininess: 8, specular: 0x111111, side: THREE.DoubleSide }
+		}, {
+			name: "collar", // (from under the chin down the neck, flaring to the shoulders)
+			cylinderGeometry: [4.6, 7.4, 9, 24, 1, true],
+			position: [0, -6.2, -0.6],
+			material: { color: 0x141215, shininess: 8, specular: 0x111111, side: THREE.DoubleSide }
+		}]
+	},
+
 	circlet: { // an elf's: a fine silver band, dipping at the brow to a green stone
 		position: [0, 9.4, 2],
 		rotation: [0.12, 0, 0],
@@ -1511,6 +1531,17 @@ zero.base.clothes.neck.vampcloak = function() {
 			Object.assign({}, cloak.parts[1], { material: CT.merge({ side: THREE.DoubleSide }, BLACK) }),
 			stand(THREE.FrontSide),
 			stand(THREE.BackSide)
+		]
+	});
+}();
+
+zero.base.clothes.neck.reapercloak = function() { // a reaper's: the cloak (see cloak), all black, threadbare - under a hood
+	// (see head.hood)
+	const cloak = zero.base.clothes.neck.cloak, BLACK = { color: 0x141215, shininess: 8, specular: 0x111111 };
+	return Object.assign({}, cloak, {
+		parts: [
+			Object.assign({}, cloak.parts[0], { material: BLACK }),
+			Object.assign({}, cloak.parts[1], { height: 76, material: CT.merge({ side: THREE.DoubleSide }, BLACK) }) // (to the ankles)
 		]
 	});
 }();

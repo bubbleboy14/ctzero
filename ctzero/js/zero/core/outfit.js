@@ -4,6 +4,7 @@
 //
 // opts.outfit - false (or none) for just its own texture - or (a path to: eg "templates.one.outfit.casual"):
 //   skin: color, over the skin texture (default: the head's)
+//   skinmap: another skin texture, instead (eg "skeleton": bones - skin.skeleton.jpg, see harness/uv/paint.py)
 //   top, bottom, shoes, gloves: a style (see styles), or { style, color, color2 (trim, pattern), trim, pattern } -
 //     left out, it's bare there
 // the layers (see harness/uv/paint.py: each garment's shading, tinted here) are drawn onto a canvas, the body's
@@ -18,6 +19,7 @@ zero.core.outfit = {
 		gloves: ["gloves", "fingerless", "wraps"]
 	},
 	patterns: ["stripes", "plaid", "dots", "camo", "scales", "star"],
+	skinmaps: ["skeleton"], // (skin textures besides skin.jpg - outfit.skinmap: see above)
 	defaults: {
 		color: 0xffffff,
 		color2: 0x333333
@@ -26,7 +28,7 @@ zero.core.outfit = {
 	_imgs: {},
 	_tmps: {},
 	_img: function(name, cb) { // (null if it isn't there)
-		var zco = zero.core.outfit, i = zco._imgs[name], path = zco.path + name + (name == "skin" ? ".jpg" : ".png");
+		var zco = zero.core.outfit, i = zco._imgs[name], path = zco.path + name + (name.startsWith("skin") ? ".jpg" : ".png");
 		if (!i) {
 			i = zco._imgs[name] = { cbs: [], img: new Image() };
 			i.img.onload = i.img.onerror = function(e) {
@@ -83,6 +85,7 @@ zero.core.outfit = {
 		oz = zco.named(oz);
 		if (!oz) return null;
 		d.skin = oz.skin;
+		d.skinmap = oz.skinmap ? ("skin." + oz.skinmap) : "skin";
 		zco.order.forEach(function(kind) {
 			var g = oz[kind];
 			if (typeof g == "string")
@@ -124,7 +127,7 @@ zero.core.outfit = {
 			mat.needsUpdate = true;
 		}
 		wid = o.wid = (o.wid || 0) + 1;
-		names = ["skin", "fur"];
+		names = [fit.skinmap, "fur"];
 		fit.worn.forEach(function(g) {
 			var n = g.kind + "." + g.style;
 			names.push(n);
@@ -146,9 +149,9 @@ zero.core.outfit = {
 		fx.fillStyle = "#ffffff";
 		fx.fillRect(0, 0, fs, fs);
 		img("fur") && fx.drawImage(img("fur"), 0, 0, fs, fs);
-		if (img("skin")) {
+		if (img(fit.skinmap)) {
 			x.globalCompositeOperation = "multiply";
-			x.drawImage(img("skin"), 0, 0, size, size);
+			x.drawImage(img(fit.skinmap), 0, 0, size, size);
 			x.globalCompositeOperation = "source-over";
 		}
 		fit.worn.forEach(function(g) {

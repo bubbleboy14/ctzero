@@ -325,10 +325,18 @@ zero.core.Body = CT.Class({
 				propts.wearer = bod; // for colliders (see Garment) - pulled out of opts by Garment.init()
 				boz.adder && (propts.clothAdder = boz.adder);
 			}
-			gthing = gmap[gkey] = zero.core.util.thing(CT.merge(propts, gdata, {
+			const side = g; // (a held item's carry pose - see carry() - on once it's built, off once it's gone)
+			let mine;
+			gthing = mine = gmap[gkey] = zero.core.util.thing(CT.merge(propts, gdata, {
 				bones: bz,
-				onbuild: held && az[g].hand.grasp,
-				onremove: held && az[g].hand.release
+				onbuild: held && function() {
+					az[side].hand.grasp();
+					mine && mine.opts.carry && bod.carry(side, mine.opts.carry);
+				},
+				onremove: held && function() {
+					az[side].hand.release();
+					mine && mine.opts.carry && bod.uncarry(side);
+				}
 			}));
 			if (bagger)
 				bagged[bagger][g] = gthing;
@@ -337,6 +345,23 @@ zero.core.Body = CT.Class({
 			else if (isitem)
 				heldz[g] = itemz[gdata.name] = gthing;
 		};
+	},
+	// a held item's carry (its opts.carry - an arm pose, zero.core.Thruster.thrusters.arms[carry] - eg "present": held up
+	// in front, an hourglass): the arm's posed, and held there (its swing paused - see Thruster.set()) - till uncarry()
+	carry: function(side, pose) {
+		const per = this.person, th = per && per.thruster, arm = this.torso.arms[side];
+		if (!th || !arm) return;
+		const t = th.thrusters.arms[pose];
+		arm.setSprings(t.both ? CT.merge(t.both, t[side]) : t);
+		arm.pause();
+		this._carrying = Object.assign(this._carrying || {}, { [side]: pose });
+	},
+	uncarry: function(side) {
+		const arm = this.torso.arms[side], th = this.person && this.person.thruster;
+		if (!arm || !this._carrying || !this._carrying[side]) return;
+		delete this._carrying[side];
+		th && arm.setSprings(th.thrusters.arms.unthrust);
+		arm.unpause();
 	},
 	// is gkey on? (not counting loading - see gear())
 	isGeared: function(gkey) {

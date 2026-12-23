@@ -332,6 +332,93 @@ zero.base.items = {
 			}]))
 		}]
 	},
+	scythe: { // a reaper's: a long, dark snath, upright at the side (arm down, gripped low), a nib (the hand grip) partway
+		// up it - and at its top, the great curved blade, out forward and sweeping down
+		cylinderGeometry: [0.75, 0.9, 130, 8],
+		rotation: [0.05, 0, 0],
+		position: [0, 22, 3], // (gripped well below its middle)
+		material: { color: "#2b211b", shininess: 30 },
+		parts: [{
+			name: "nib",
+			cylinderGeometry: [0.55, 0.55, 9, 8],
+			position: [0, 22, 4],
+			rotation: [Math.PI / 2, 0, 0],
+			material: { color: "#2b211b", shininess: 30 }
+		}, {
+			name: "collar", // (iron, binding the blade's tang to the snath)
+			cylinderGeometry: [1.25, 1.25, 4, 10],
+			position: [0, 62, 0],
+			material: { color: "#3a3a3e", shininess: 70 }
+		}, {
+			name: "blade", // (a quarter circle: from the snath's top, forward, curving down to its point - flat, its edge inside)
+			torusGeometry: [26, 2.6, 6, 28, Math.PI / 2],
+			position: [0, 64 - 26, 0],
+			rotation: [0, -Math.PI / 2, 0],
+			scale: [1, 1, 0.22],
+			material: { color: "#b9bcc2", shininess: 140, specular: "#ffffff" }
+		}, {
+			name: "edge", // (its honed edge: brighter, along the inside of the curve)
+			torusGeometry: [23.6, 0.5, 4, 28, Math.PI / 2],
+			position: [0, 64 - 26, 0],
+			rotation: [0, -Math.PI / 2, 0],
+			scale: [1, 1, 0.3],
+			material: { color: "#eef0f4", shininess: 200, specular: "#ffffff" }
+		}]
+	},
+	hourglass: { // a reaper's: dark wood caps on turned posts, the glass between - the sand running out (most of it below).
+		// held up in front, to be seen (its carry: see zero.core.Body.carry())
+		carry: "present",
+		cylinderGeometry: [3.4, 3.4, 1, 16], // (the bottom cap)
+		rotation: [P2, 0, 0], // (upright, with the forearm out level: the hand's z is up then - see carry)
+		position: [0, -4, -3], // (gripped round its waist)
+		material: { color: "#3b2416", shininess: 50 },
+		parts: [{
+			name: "topcap",
+			cylinderGeometry: [3.4, 3.4, 1, 16],
+			position: [0, 11, 0],
+			material: { color: "#3b2416", shininess: 50 }
+		}].concat([0, 1, 2].map(i => ({
+			name: "post" + i,
+			cylinderGeometry: [0.35, 0.35, 10, 6],
+			position: [2.8 * Math.cos(i * 2.094), 5.5, 2.8 * Math.sin(i * 2.094)],
+			material: { color: "#3b2416", shininess: 50 }
+		})), [{
+			name: "lower", // (the glass bulbs: two cones, point to point - faint, see-through)
+			coneGeometry: 2.4,
+			geomult: 2.1,
+			geoRadialSegs: 16,
+			position: [0, 3, 0],
+			rotation: [Math.PI, 0, 0],
+			material: { color: "#e8f2f4", transparent: true, opacity: 0.3, alphaTest: 0.01, shininess: 160, specular: "#ffffff" }
+		}, {
+			name: "upper",
+			coneGeometry: 2.4,
+			geomult: 2.1,
+			geoRadialSegs: 16,
+			position: [0, 8, 0],
+			material: { color: "#e8f2f4", transparent: true, opacity: 0.3, alphaTest: 0.01, shininess: 160, specular: "#ffffff" }
+		}, {
+			name: "heap", // (the sand, run down - a mound in the lower bulb)
+			coneGeometry: 1.9,
+			geomult: 0.9,
+			geoRadialSegs: 12,
+			position: [0, 1.4, 0],
+			material: { color: "#d8b878", shininess: 10 }
+		}, {
+			name: "left", // (what's left up top: a little, in the neck)
+			coneGeometry: 0.9,
+			geomult: 1.4,
+			geoRadialSegs: 10,
+			position: [0, 6.5, 0],
+			rotation: [Math.PI, 0, 0],
+			material: { color: "#d8b878", shininess: 10 }
+		}, {
+			name: "trickle",
+			cylinderGeometry: [0.1, 0.1, 3.6, 4],
+			position: [0, 4, 0],
+			material: { color: "#d8b878" }
+		}])
+	},
 	battleaxe: { // an orc's: two-bladed, upright at the side (arm down), gripped low on its shaft
 		cylinderGeometry: [1.1, 1.2, 76, 8],
 		rotation: [0.06, 0, 0],

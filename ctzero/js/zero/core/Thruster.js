@@ -80,6 +80,22 @@ zero.core.Thruster = CT.Class({
 					elbow: {x: -Math.PI, y: 1}
 				}
 			},
+			// holding something up in front, to be seen (eg a reaper's hourglass - a held item's carry: see Body.carry()):
+			// the upper arm a little forward, the forearm out level
+			present: {
+				left: {
+					clavicle: {y: -0.2},
+					shoulder: {x: -0.45, y: -0.25}
+				},
+				right: {
+					clavicle: {y: 0.2},
+					shoulder: {x: -0.45, y: 0.25}
+				},
+				both: {
+					elbow: {x: -1.5},
+					wrist: {x: 0}
+				}
+			},
 			undrink: {
 				clavicle: {y: 0},
 				elbow: {x: 0, y: 0},
