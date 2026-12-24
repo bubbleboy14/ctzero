@@ -137,6 +137,25 @@ zero.base.clothes = {
 				material: { color: 0xc8ccd2, shininess: 120 }
 			}))
 		},
+		bolts: { // a monster's: one out each side of the neck (the ring itself unseen)
+			torusGeometry: [1, 0.1, 4, 12],
+			position: [0, 2.7, 1.2], // (on the neck, just under the jaw - its middle, front to back)
+			scale: [4.6, 4.6, 4.6],
+			material: { transparent: true, opacity: 0, depthWrite: false },
+			parts: [1, -1].map(sx => ({
+				name: sx > 0 ? "left" : "right",
+				cylinderGeometry: [0.17, 0.17, 0.75, 10],
+				position: [sx * 0.8, 0, 0],
+				rotation: [0, 0, Math.PI / 2], // (along x: out the side - its -y outward, on the left)
+				material: { color: 0x5c5e60, shininess: 90, specular: 0x888888 },
+				parts: [{
+					name: "head",
+					cylinderGeometry: [0.27, 0.27, 0.14, 6], // (a hex nut, on its end)
+					position: [0, -sx * 0.4, 0], // (on the outer end)
+					material: { color: 0x4a4c4e, shininess: 70 }
+				}]
+			}))
+		},
 		frills: {
 			torusGeometry: [1, 0.6],
 			position: [0, 2, 0],
