@@ -356,6 +356,8 @@ zero.core.Room = CT.Class({
 	setBounds: function() {
 		this._.preboundz.forEach(f => f());
 		this._.setBounds(this.getPlacer());
+		this.perKind("region", reg => reg.onReady(reg.basicBound)); // (an environment's menageries' regions - their members
+		// are placed, once it's bounded: see buildEnvFauna(), Collection.preassemble())
 //		this.bounds = this.bounds || new THREE.Box3();
 //		this.bounds.setFromObject(this.getPlacer());
 //		if (this.floor0)
@@ -557,6 +559,41 @@ zero.core.Room = CT.Class({
 			zcn = zero.core.natural, omap = zcn.omap(variety);
 		for (s in omap)
 			pz.push(zcn.setter(variety, s, omap[s]));
+	},
+	// an environment's menageries (eopts.menageries: { name: { collection (a Fauna set - eg "cavern"), or kinds ([...])
+	// and count (of each); area: "room" (the default), a part's name, or [x0, x1, z0, z1, y] - a region (invisible:
+	// its top, at y, the creatures' ground); air (a region's: how high over it its fliers fly - eg bats - up to; default
+	// 300) } }) - built in, like its objects: never saved, and apart from the zone's own
+	// (opts.menagerie - see zero.core.natural, the pop page)
+	buildEnvFauna: function() {
+		var pz = this.opts.parts, mz = this._envFauna || {}, name, m, a, within;
+		for (name in mz) {
+			m = mz[name];
+			a = m.area || "room";
+			within = (a == "room") ? null : a;
+			if (Array.isArray(a)) {
+				within = name + "_area";
+				pz.push({
+					name: within,
+					kind: "region",
+					thing: "Thing",
+					boxGeometry: [a[1] - a[0], 2, a[3] - a[2]],
+					position: [(a[0] + a[1]) / 2, a[4] - 1, (a[2] + a[3]) / 2],
+					air: m.air || 300,
+					material: { visible: false }
+				});
+			}
+			pz.push({
+				name: name + "_menagerie",
+				kind: "menagerie",
+				builtin: true,
+				subclass: zero.core.Fauna.Menagerie,
+				collection: m.kinds || m.collection,
+				count: m.count || 1,
+				within: within || undefined,
+				withiner: this // (its within's found on this room - not zero.core.current's: it's still the last one)
+			});
+		}
 	},
 	buildStruct: function(cat) {
 		var opts = this.opts, base = opts[cat];
@@ -817,6 +854,7 @@ zero.core.Room = CT.Class({
 		})));
 		this._structural.forEach(this.buildStruct);
 		["flora", "fauna"].forEach(this.buildNatural);
+		this.buildEnvFauna();
 		this.buildElectrical();
 		this.buildFixtures();
 	},
@@ -950,6 +988,7 @@ zero.core.Room = CT.Class({
 		// after the zone's own (whose objects[] would otherwise win the merge above) - built in: not the zone's
 		// furnishings (the builders leave them be - see opts.builtin), never saved
 		this._builtins = ((eopts && eopts.objects) || []).map(o => CT.merge({ builtin: true }, o));
+		this._envFauna = eopts && eopts.menageries; // (its menageries - built in too: see buildEnvFauna())
 		this.shelled = !!opts.stripset;
 		if (opts.outside && !this.shelled) {
 			opts.material.transparent = true;

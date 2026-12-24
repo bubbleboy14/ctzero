@@ -343,7 +343,9 @@ zero.core.Thing = CT.Class({
 			if (oz.swimming)
 				this.homeY += CT.data.random(2 * (atop || r).radii.y);
 			if (oz.flying) {
-				if (this.within)
+				if (this.within && this.within.opts.air) // (a region - its floor, and the air over it: see Room.buildEnvFauna())
+					this.homeY += CT.data.random(this.within.opts.air);
+				else if (this.within)
 					this.homeY -= CT.data.random(atop.radii.y);
 				else
 					this.homeY += CT.data.random(r.radii.y);
