@@ -287,8 +287,8 @@ zero.core.Thing = CT.Class({
 		return this.radii;
 	},
 	getBounds: function() {
-		if (!this.bounds)
-			this._.setBounds();
+		if (!this.bounds || this.bounds.isEmpty()) // (empty: measured before its parts were in - eg a big fixture, still
+			this._.setBounds(); // building when it was first bumped into: measure again)
 		return this.bounds;
 	},
 	setBounds: function(rebound, nosnap, toeOff) {
